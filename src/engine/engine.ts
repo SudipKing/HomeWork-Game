@@ -7,9 +7,11 @@ import { createQuestions } from './questions/create-questions'
 import { readFiles } from './read/read-files'
 
 export function createEngine(): Engine {
+  // Saved classes keep their files, so a later visit must not reuse an id.
+  const visit = Date.now().toString(36)
   let fileCount = 0
   return {
-    readFiles: (files) => readFiles(files, () => `material-${++fileCount}`),
+    readFiles: (files) => readFiles(files, () => `material-${visit}-${++fileCount}`),
     draftCourse: async (materials) => draftCourse(materials, today()),
     buildCourse: (draft, materials, plot) => buildCourse(draft, materials, plot, weekStarts(draft, materials)),
     findUpdates: async (course, added) => findUpdates(course, draftCourse([...course.materials, ...added], today())),

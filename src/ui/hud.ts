@@ -67,6 +67,8 @@ export class Hud {
       this.dock,
       this.stick.element,
     )
+    this.shownCoins = shell.store.coins
+    this.coinCount.textContent = this.shownCoins.toLocaleString('en')
     shell.store.subscribe((change) => {
       this.countCoins()
       this.renderPlace()

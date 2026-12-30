@@ -18,6 +18,7 @@ export type Change =
   | { kind: 'settings-changed' }
   /** Tasks, dates or files in a finished house were added, edited or removed. */
   | { kind: 'course-edited'; courseId: string }
+  | { kind: 'course-removed'; courseId: string }
 
 export interface TaskPlace {
   course: Course
@@ -25,7 +26,17 @@ export interface TaskPlace {
   task: Task
 }
 
-/** In memory only: a refresh clears everything, by design. */
+/** Everything worth keeping between visits. */
+export interface Snapshot {
+  courses: Course[]
+  done: string[]
+  beaten: string[]
+  logged: [string, number][]
+  estimates: [string, number][]
+  settings: StudySettings
+  added: number
+}
+
 export class Store {
   readonly courses: Course[] = []
   private readonly done = new Set<string>()
@@ -102,6 +113,43 @@ export class Store {
     this.checkGold(found.course)
   }
 
+  snapshot(): Snapshot {
+    return {
+      courses: this.courses,
+      done: [...this.done],
+      beaten: [...this.beaten],
+      logged: [...this.logged],
+      estimates: [...this.estimates],
+      settings: this.studySettings,
+      added: this.added,
+    }
+  }
+
+  /** Only for a new store, before anything listens. */
+  restore(snapshot: Snapshot): void {
+    this.courses.push(...snapshot.courses)
+    for (const id of snapshot.done) this.done.add(id)
+    for (const id of snapshot.beaten) this.beaten.add(id)
+    for (const [id, minutes] of snapshot.logged) this.logged.set(id, minutes)
+    for (const [id, minutes] of snapshot.estimates) this.estimates.set(id, minutes)
+    this.studySettings = snapshot.settings
+    this.added = snapshot.added
+  }
+
+  removeCourse(courseId: string): void {
+    const course = this.course(courseId)
+    if (!course) return
+    // A new class on the same plot reuses these ids, so its progress must not carry over.
+    for (const id of [...rooms(course).flatMap((room) => room.tasks.map((task) => task.id)), ...bosses(course).map((boss) => boss.id)]) {
+      this.done.delete(id)
+      this.beaten.delete(id)
+      this.logged.delete(id)
+      this.estimates.delete(id)
+    }
+    this.courses.splice(this.courses.indexOf(course), 1)
+    this.emit({ kind: 'course-removed', courseId })
+  }
+
   addTasks(courseId: string, drafts: DraftTask[]): void {
     const course = this.course(courseId)
     if (!course || drafts.length === 0) return
@@ -130,6 +178,9 @@ export class Store {
     if (!place) return
     const wasGold = this.score(place.course) === 100
     place.room.tasks.splice(place.room.tasks.indexOf(place.task), 1)
+    this.done.delete(taskId)
+    this.logged.delete(taskId)
+    this.estimates.delete(taskId)
     this.edited(place.course)
     if (!wasGold) this.checkGold(place.course)
   }

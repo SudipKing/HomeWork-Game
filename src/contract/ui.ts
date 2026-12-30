@@ -7,6 +7,10 @@ export interface UiActions {
   travel(place: Place): void
   setTheme(theme: Theme): void
   setInputEnabled(enabled: boolean): void
+  /** Deletes the class, then reloads so the world is rebuilt without it. */
+  removeCourse(courseId: string): Promise<void>
+  /** Deletes everything saved in this browser, then reloads. */
+  startOver(): Promise<void>
   playBuild(courseId: string): Promise<void>
   playBoss(bossId: string, action: 'hit' | 'attack' | 'defeated' | 'victorious'): void
 }
@@ -19,6 +23,7 @@ export interface Ui {
   openBoss(bossId: string): void
   /** The chaser caught the player. Opens that task or exam with a nudge to start. */
   openCaught(itemId: string): void
+  notify(message: string): void
   /** Shown when WebGL is unavailable or the world fails to load. */
   showFatal(message: string): void
 }

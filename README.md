@@ -69,8 +69,9 @@ On a phone, use the joystick and tap things.
 
 ## Good to know
 
-- **Nothing is saved.** Refreshing or closing the page starts over.
+- **It saves by itself**, in the browser you are using. It does not follow you to another browser or device, and clearing your browser data deletes it.
 - **Your files stay in your browser.** Nothing is uploaded to a server.
+- **On a shared computer,** press **Start over** on the title screen when you are done. It deletes everything.
 - **It reads** PDF, Word (.docx), text, Markdown, CSV and HTML. Scanned PDFs, slides and old .doc files do not work.
 - **Always check the dates** against your syllabus. It can misread unusual layouts.
 

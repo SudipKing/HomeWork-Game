@@ -101,8 +101,23 @@ export function openAddMore(shell: Shell, courseId?: string): void {
     found.replaceChildren()
     say('')
     renderForm()
+    offerRemoval()
   }))
-  dialog.body.append(...[picker, drop, status, found, h('h3', {}, 'Or type one in'), formSpot].filter((part): part is HTMLElement => part instanceof HTMLElement))
+  const removal = h('div', { class: 'remove-check' })
+  const offerRemoval = (): void => {
+    const ask = h('button', { class: 'text-btn', type: 'button', on: { click: () => {
+      const keep = h('button', { class: 'btn btn-small', type: 'button', on: { click: offerRemoval } }, 'Keep it')
+      const target = course
+      removal.replaceChildren(
+        h('span', { role: 'status' }, `Delete ${target.code}, its tasks, files and coins?`),
+        keep,
+        h('button', { class: 'btn btn-small', type: 'button', on: { click: () => void shell.actions.removeCourse(target.id) } }, 'Delete it'))
+      keep.focus()
+    } } }, 'Remove this class')
+    removal.replaceChildren(ask)
+  }
+  offerRemoval()
+  dialog.body.append(...[picker, drop, status, found, h('h3', {}, 'Or type one in'), formSpot, removal].filter((part): part is HTMLElement => part instanceof HTMLElement))
   renderForm()
 }
 

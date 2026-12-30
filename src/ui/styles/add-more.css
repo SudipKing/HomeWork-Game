@@ -82,3 +82,15 @@
 .fight-date {
   max-width: 240px;
 }
+
+.start-over {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.start-over p {
+  margin: 0;
+}

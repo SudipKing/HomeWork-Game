@@ -16,7 +16,7 @@ import type { PlanSource, Shell } from './shell'
 import { askStudyTime, openStudyTime } from './study-time'
 import { openTaskCard } from './task-card'
 import { themeButton } from './theme'
-import { titleScreen } from './title'
+import { titleScreen, type Visit } from './title'
 import { createUploads } from './upload'
 import './styles/base.css'
 import './styles/controls.css'
@@ -36,7 +36,7 @@ const ARRIVAL_MS = 450
 /** Once the "house is standing" toast has had its turn. */
 const ASK_AFTER_MS = 4500
 
-export function createUi(root: HTMLElement, store: Store, planner: PlanSource, engine: Engine, actions: UiActions): Ui {
+export function createUi(root: HTMLElement, store: Store, planner: PlanSource, engine: Engine, actions: UiActions, visit: Visit = { returning: false, saves: true }): Ui {
   const below = h('div', { class: 'layer' })
   const dialogLayer = h('div', { class: 'layer' })
   const partyLayer = h('div', { class: 'layer party-layer' })
@@ -86,7 +86,7 @@ export function createUi(root: HTMLElement, store: Store, planner: PlanSource, e
     hud.dropHint()
     askStudyTime(shell, hud.dock)
   }, ASK_AFTER_MS))
-  const title = titleScreen(themeButton(actions.setTheme), () => {
+  const title = titleScreen(themeButton(actions.setTheme), visit, actions.startOver, () => {
     begun = true
     hud.show()
     actions.begin()
@@ -130,6 +130,7 @@ export function createUi(root: HTMLElement, store: Store, planner: PlanSource, e
     openTask: shell.openTask,
     openBoss: shell.openBoss,
     openCaught: (itemId) => openCaught(shell, itemId),
+    notify: (message) => celebrations.toast(message, 'alert'),
     showFatal(message) {
       world = false
       begun = true
