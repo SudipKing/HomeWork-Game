@@ -9,6 +9,8 @@ export interface PlanItem {
   estimate: number
   logged: number
   done: boolean
+  /** Study for an exam must be finished the day before it. */
+  exam?: boolean
 }
 
 export interface StudySettings {

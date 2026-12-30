@@ -139,7 +139,7 @@ export class Store {
     })
     return this.courses.flatMap((course) => [
       ...rooms(course).flatMap((room) => room.tasks.map((task) => item(course, task.id, task.title, task.due, this.done.has(task.id)))),
-      ...bosses(course).map((boss) => item(course, boss.id, boss.exam.title, boss.exam.date, this.beaten.has(boss.id))),
+      ...bosses(course).map((boss) => ({ ...item(course, boss.id, boss.exam.title, boss.exam.date, this.beaten.has(boss.id)), exam: true })),
     ])
   }
 
