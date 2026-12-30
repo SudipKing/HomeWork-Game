@@ -17,7 +17,7 @@ describe('floors', () => {
 
   test('midterm and final', () => {
     const course = make({ exams: [exam(10, 'final'), exam(5)] })
-    expect(names(course)).toEqual(['Weeks 1-5', 'midterm', 'Weeks 6-10', 'final'])
+    expect(names(course)).toEqual(['Weeks 1-5', 'CSS 342 midterm', 'Weeks 6-10', 'CSS 342 final'])
     expect(covered(course)).toEqual([[1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]])
   })
 
@@ -26,18 +26,18 @@ describe('floors', () => {
   })
 
   test('exam in the first or last week leaves no empty floor', () => {
-    expect(names(make({ exams: [exam(1), exam(10)] }))).toEqual(['Week 1', 'midterm', 'Weeks 2-10', 'midterm'])
+    expect(names(make({ exams: [exam(1), exam(10)] }))).toEqual(['Week 1', 'CSS 342 midterm', 'Weeks 2-10', 'CSS 342 midterm'])
   })
 
   test('two exams in one week share the weeks, final last', () => {
     const course = make({ weekCount: 4, exams: [exam(4, 'final', '2026-10-01'), exam(4, 'midterm', '2026-10-20')] })
-    expect(names(course)).toEqual(['Weeks 1-4', 'midterm', 'final'])
+    expect(names(course)).toEqual(['Weeks 1-4', 'CSS 342 midterm', 'CSS 342 final'])
     expect(covered(course)).toEqual([[1, 2, 3, 4], [1, 2, 3, 4]])
   })
 
   test('out of range and broken numbers are pulled back in', () => {
     const course = make({ weekCount: 3, tasks: [task(99), task(-4), task(Number.NaN)], exams: [exam(50, 'final'), exam(0)] })
-    expect(names(course)).toEqual(['Week 1', 'midterm', 'Weeks 2-3', 'final'])
+    expect(names(course)).toEqual(['Week 1', 'CSS 342 midterm', 'Weeks 2-3', 'CSS 342 final'])
     expect(allRooms(course).map((room) => room.tasks.length)).toEqual([2, 0, 1])
     expect(names(make({ weekCount: Number.NaN }))).toEqual(['Week 1'])
   })

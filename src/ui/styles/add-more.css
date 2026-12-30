@@ -1,0 +1,84 @@
+.plan-add {
+  flex: none;
+}
+
+.add-more .dialog-body {
+  display: grid;
+  gap: 16px;
+}
+
+.add-more h3 {
+  margin: 4px 0 0;
+}
+
+.task-form.edit-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-inline: 0;
+}
+
+.task-form .form-status {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.task-form .form-status:empty {
+  display: none;
+}
+
+.found {
+  display: grid;
+  gap: 8px;
+}
+
+.found:empty {
+  display: none;
+}
+
+.found-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 14px;
+  background: var(--raised, var(--sunken));
+  border-radius: var(--cut-small);
+  cursor: pointer;
+}
+
+.found-row input[type='checkbox'] {
+  flex: none;
+  width: 22px;
+  min-height: 22px;
+  accent-color: var(--amber);
+}
+
+.found-row strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.found-note {
+  color: var(--muted);
+}
+
+.found .btn {
+  justify-self: start;
+}
+
+.task-tools {
+  display: flex;
+  gap: 18px;
+  margin-top: 10px;
+}
+
+.remove-check {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.fight-date {
+  max-width: 240px;
+}

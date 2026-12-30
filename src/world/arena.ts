@@ -178,7 +178,7 @@ export class Arena extends Interior {
 
   private banner(wall: Wall): void {
     const { boss } = this.floor
-    const board = this.board(boss.name, boss.exam.date ? dueLabel(boss.exam.date) : 'Date to be announced', 4.9, 1.45)
+    const board = this.board(this.floor.name, `${boss.name}. ${boss.exam.date ? dueLabel(boss.exam.date) : 'Date to be announced'}`, 4.9, 1.45)
     board.position.set(0, 5, 0.4)
     board.rotation.x = 0.1
     wall.group.add(board)

@@ -1,4 +1,5 @@
 import type { ChaserMood, StudyPlan } from '../contract/plan'
+import { classLabel } from '../state/class-label'
 import { findItem } from './agenda'
 import { dueText } from './advice'
 import { h, staticSvg } from './dom'
@@ -33,9 +34,10 @@ export function chaserChip(shell: Shell): HTMLElement {
     mood = chaser.mood
     itemId = chaser.itemId
     chip.dataset.mood = chaser.mood
-    title.textContent = item.title
+    const name = classLabel(item.course.code, item.title)
+    title.textContent = name
     note.textContent = `${dueText(item.due, plan.today)}, ${next.words}`
-    chip.setAttribute('aria-label', `Most pressing: ${item.title}, ${dueText(item.due, plan.today)}. Its monster is ${next.words}. Open it.`)
+    chip.setAttribute('aria-label', `Most pressing: ${name}, ${dueText(item.due, plan.today)}. Its monster is ${next.words}. Open it.`)
   }
   shell.planner.subscribe(render)
   render(shell.planner.plan)

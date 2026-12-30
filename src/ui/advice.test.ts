@@ -3,7 +3,7 @@ import type { ItemPlan, PlanItem, PlanStatus } from '../contract/plan'
 import { advice } from './advice'
 
 const wednesday = '2026-01-07'
-const item: PlanItem = { id: 'a', courseId: 'c', title: 'Essay', due: '2026-01-09', estimate: 360, logged: 60, done: false }
+const item: PlanItem = { id: 'a', courseId: 'c', courseCode: 'CSS 342', title: 'Essay', due: '2026-01-09', estimate: 360, logged: 60, done: false }
 const plan = (status: PlanStatus, more: Partial<ItemPlan> = {}): ItemPlan =>
   ({ itemId: 'a', remaining: 300, startBy: '2026-01-07', status, pressure: 0.9, shortfall: 0, ...more })
 

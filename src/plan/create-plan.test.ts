@@ -7,7 +7,7 @@ const WED = '2027-01-13'
 const [THU, FRI, SAT] = [1, 2, 3].map((days) => addDays(WED, days))
 const every = (minutes: number) => ({ minutesByWeekday: Array<number>(7).fill(minutes) })
 const job = (id: string, due: string | null, estimate: number, more: Partial<PlanItem> = {}): PlanItem => ({
-  id, courseId: 'c', title: id, due, estimate, logged: 0, done: false, ...more,
+  id, courseId: 'c', courseCode: 'CSS 342', title: id, due, estimate, logged: 0, done: false, ...more,
 })
 const plan = (items: PlanItem[], minutes = 120, today = WED) => createPlan(items, every(minutes), today)
 const total = (study: StudyPlan, id: string) => study.days.flatMap((day) => day.sessions).filter((session) => session.itemId === id).reduce((all, session) => all + session.minutes, 0)
@@ -214,7 +214,7 @@ describe('random terms', () => {
 })
 
 test('exam study ends the day before the exam', () => {
-  const exam = { id: 'exam', courseId: 'c', title: 'Final', due: '2027-03-18', estimate: 360, logged: 0, done: false, exam: true }
+  const exam = { id: 'exam', courseId: 'c', courseCode: 'CSS 342', title: 'Final', due: '2027-03-18', estimate: 360, logged: 0, done: false, exam: true }
   const plan = createPlan([exam], { minutesByWeekday: Array<number>(7).fill(120) }, '2027-03-10')
   const studied = plan.days.filter((day) => day.sessions.length > 0).map((day) => day.date)
   expect(studied.at(-1)! < '2027-03-18').toBe(true)

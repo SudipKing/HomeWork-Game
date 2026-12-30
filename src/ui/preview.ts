@@ -55,6 +55,7 @@ const engine: Engine = {
     }
     return { materials, failures }
   },
+  findUpdates: () => Promise.resolve({ tasks: [], dates: [] }),
   async draftCourse() {
     await wait(700)
     return sampleDraft()

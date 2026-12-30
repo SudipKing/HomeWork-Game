@@ -16,7 +16,9 @@ export function openPlanPanel(shell: Shell, first: PlanTab): void {
   const tabs = names.map(([key, label]) =>
     h('button', { class: 'tab', type: 'button', role: 'tab', id: uid('tab'), 'aria-controls': bodyId, on: { click: () => show(key) } }, icon(key === 'today' ? 'sun' : 'scroll'), h('span', {}, label)))
   const list = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Plan views' }, ...tabs)
-  dialog.panel.querySelector('.dialog-title')!.after(list)
+  const add = h('button', { class: 'btn btn-small plan-add', type: 'button', 'aria-label': 'Add homework or files', on: { click: () => shell.openAddMore() } }, icon('plus'), h('span', {}, 'Add'))
+  add.hidden = shell.store.courses.length === 0
+  dialog.panel.querySelector('.dialog-title')!.after(list, add)
   list.addEventListener('keydown', (event) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()

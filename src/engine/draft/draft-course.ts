@@ -47,7 +47,7 @@ export function draftCourse(materials: Material[], today: IsoDate): CourseDraft 
   const reading = readFragments(schedules, statedCalendar, anchor, statedEnd)
 
   const name = findCourseName(materials, (material) => sources.find((source) => source.material === material)!.lines)
-  if (!name.code) warnings.push('I could not find a course code, so please type the class name yourself.')
+  if (!name.code && !name.title) warnings.push('I could not find a course code, so please type the class name yourself.')
 
   const sheets = sources.filter((source) => source.role !== 'schedule')
   const merged = mergeTasks([...reading.tasks, ...sheets.filter((source) => source.role === 'assignment').map((source) => sheetTask(source, anchor))])
@@ -127,7 +127,7 @@ export function draftCourse(materials: Material[], today: IsoDate): CourseDraft 
   if (schedules.length > 0 && draftExams.length === 0) warnings.push('I did not find any exams. Add one if your class has a midterm or final.')
 
   return {
-    code: name.code ?? 'My Class',
+    code: name.code ?? name.title ?? 'My Class',
     title: name.title ?? '',
     startDate: calendar.startDate,
     weekCount,

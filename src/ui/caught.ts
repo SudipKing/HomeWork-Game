@@ -30,7 +30,7 @@ export function openCaught(shell: Shell, itemId: string): void {
   const there = shell.hasWorld() && button('Take me there', '', () => shell.travel(entry.place), true)
 
   const greeting = (): void => show(
-    h('p', { class: 'caught-line' }, `It's me, `, h('strong', {}, entry.title), ` from ${entry.course.code}.`),
+    h('p', { class: 'caught-line' }, `It's me, `, h('strong', {}, entry.title), `${exam ? '' : ` from ${entry.course.code}`}.`),
     item && plan && h('p', {}, advice(item, plan, planner.plan.today)),
     h('p', { class: 'caught-step' }, exam ? 'Try 15 minutes of review. That is all I ask.' : 'Try just 15 minutes of it. That is all I ask.'),
     h('div', { class: 'dialog-actions' },

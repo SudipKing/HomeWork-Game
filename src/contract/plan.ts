@@ -4,6 +4,7 @@ import type { IsoDate } from './course'
 export interface PlanItem {
   id: string
   courseId: string
+  courseCode: string
   title: string
   due: IsoDate | null
   estimate: number

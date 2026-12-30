@@ -503,6 +503,18 @@ export class GameWorld implements World {
     this.events.onPlace(place)
   }
 
+  /** Hangs the new notes without moving the student. An exam floor only waits for its next visit. */
+  private rebuild(courseId: string): void {
+    if (this.travelling || this.place.kind === 'outside' || this.place.courseId !== courseId || this.stage instanceof Arena) return
+    this.setTarget(null)
+    this.timeline.flush()
+    this.look.release(this.stage.root)
+    this.stage = this.buildStage(this.place)
+    this.environment.scene.add(this.stage.root)
+    this.environment.setSetting(this.stage.setting)
+    this.stage.confine(this.player.position, PLAYER_RADIUS)
+  }
+
   private buildStage(place: Place): Stage {
     if (place.kind === 'outside') return this.outdoors
     const course = this.store.course(place.courseId)!
@@ -528,6 +540,7 @@ export class GameWorld implements World {
   private refresh(change: Change): void {
     this.outdoors.refresh(change)
     if (this.stage !== this.outdoors) this.stage.refresh(change)
+    if (change.kind === 'course-edited') this.rebuild(change.courseId)
     if (change.kind === 'task-toggled' && !change.done && this.goldWaiting === this.store.findTask(change.taskId)?.course.id) this.goldWaiting = null
   }
 

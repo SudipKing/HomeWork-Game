@@ -85,6 +85,12 @@ export interface Course {
   materials: Material[]
 }
 
+/** What newly added files would change in a class that is already built. */
+export interface CourseUpdates {
+  tasks: DraftTask[]
+  dates: { itemId: string; title: string; from: IsoDate | null; to: IsoDate }[]
+}
+
 export interface Question {
   id: string
   prompt: string

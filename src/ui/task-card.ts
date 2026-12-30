@@ -6,6 +6,7 @@ import { h } from './dom'
 import { coin, icon, kindIcon, kindLabels } from './icons'
 import { tilt } from './motion'
 import type { Shell } from './shell'
+import { taskForm } from './task-form'
 import { createWorkLog } from './work-log'
 
 export function openTaskCard(shell: Shell, taskId: string): void {
@@ -22,6 +23,30 @@ export function openTaskCard(shell: Shell, taskId: string): void {
   const stamp = h('div', { class: 'stamp', 'aria-hidden': 'true' }, 'Done')
   const outcome = h('p', { class: 'task-outcome', role: 'status' })
   const actions = h('div', { class: 'dialog-actions' })
+  const formSpot = h('div', {})
+  const reopen = (): void => {
+    dialog.close()
+    openTaskCard(shell, taskId)
+  }
+  const edit = h('button', { class: 'text-btn', type: 'button', on: { click: () => {
+    if (formSpot.firstChild) return formSpot.replaceChildren()
+    formSpot.replaceChildren(taskForm({ ...task, minutes: store.estimate(taskId) }, rooms(course).map((each) => each.week), 'Save changes', (changes) => {
+      store.updateTask(taskId, { ...changes, doubt: undefined })
+      reopen()
+    }))
+    formSpot.querySelector<HTMLElement>('input')?.focus()
+    formSpot.scrollIntoView({ block: 'nearest' })
+  } } }, 'Edit')
+  const remove = h('button', { class: 'text-btn', type: 'button', on: { click: () => {
+    const wasDone = store.isDone(taskId)
+    const sure = h('button', { class: 'btn btn-small', type: 'button', on: { click: () => {
+      dialog.close()
+      store.removeTask(taskId)
+      celebrations.toast(`Removed ${task.title}.`, 'check')
+    } } }, 'Yes, remove it')
+    formSpot.replaceChildren(h('div', { class: 'remove-check' }, h('span', {}, wasDone ? 'Remove it and its coins?' : 'Remove it from this class?'), sure))
+    sure.focus()
+  } } }, 'Remove')
   dialog.panel.prepend(h('div', { class: 'card-pin', 'aria-hidden': 'true' }))
   dialog.panel.append(stamp)
 
@@ -39,6 +64,8 @@ export function openTaskCard(shell: Shell, taskId: string): void {
     h('div', { class: 'task-details', tabindex: task.details.length > 400 ? 0 : undefined }, task.details || 'No extra notes for this one.'),
     outcome,
     actions,
+    h('div', { class: 'task-tools' }, edit, remove),
+    formSpot,
   ].filter((part) => part !== undefined && part !== ''))
 
   const toggle = (done: boolean, from: Element): void => {

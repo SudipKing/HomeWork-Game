@@ -1,6 +1,7 @@
 import type { CourseDraft, Material } from '../contract/course'
 import type { Engine } from '../contract/engine'
 import { buildCourse } from './build/build-course'
+import { findUpdates } from './build/find-updates'
 import { draftCourse, readCalendar } from './draft/draft-course'
 import { createQuestions } from './questions/create-questions'
 import { readFiles } from './read/read-files'
@@ -11,6 +12,7 @@ export function createEngine(): Engine {
     readFiles: (files) => readFiles(files, () => `material-${++fileCount}`),
     draftCourse: async (materials) => draftCourse(materials, today()),
     buildCourse: (draft, materials, plot) => buildCourse(draft, materials, plot, weekStarts(draft, materials)),
+    findUpdates: async (course, added) => findUpdates(course, draftCourse([...course.materials, ...added], today())),
     createQuestions: async (course, bossId, seed) => createQuestions(course, bossId, seed),
   }
 }

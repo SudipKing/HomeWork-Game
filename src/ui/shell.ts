@@ -34,4 +34,6 @@ export interface Shell {
   openItem(itemId: string): void
   openPlan(tab: PlanTab): void
   openStudyTime(): void
+  /** Adds homework or files to a finished house. Asks which class when none is given. */
+  openAddMore(courseId?: string): void
 }

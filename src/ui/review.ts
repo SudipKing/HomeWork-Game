@@ -3,6 +3,7 @@ import type { Dialog } from './dialogs'
 import { formatDate, formatMinutes } from './dates'
 import { h, plural, uid } from './dom'
 import { draftProblems, lastUsedWeek, MAX_WEEKS, planFloors } from './draft'
+import { dateInput, field, numberInput, select, textInput } from './fields'
 import { icon, kindIcon, kindLabels, taskKinds } from './icons'
 import { reducedMotion } from './motion'
 
@@ -306,34 +307,4 @@ function factsOf(item: Item): string {
 function reveal(target: HTMLElement | null): void {
   target?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' })
   target?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
-}
-
-function field(label: string, control: HTMLElement, className = '', labelled: HTMLElement = control): HTMLElement {
-  labelled.id ||= uid('field')
-  return h('div', { class: `field ${className}` }, h('label', { for: labelled.id }, label), control)
-}
-
-function textInput(value: string, name: string, placeholder: string, onInput: (value: string) => void): HTMLInputElement {
-  const input = h('input', { type: 'text', value, placeholder, maxlength: 160, autocomplete: 'off', 'data-field': name })
-  input.addEventListener('input', () => {
-    onInput(input.value)
-    input.removeAttribute('aria-invalid')
-  })
-  return input
-}
-
-function numberInput(value: number, min: number, max: number, step: number, name: string): HTMLInputElement {
-  return h('input', { type: 'number', value, min, max, step, inputmode: 'numeric', 'data-field': name })
-}
-
-function dateInput(value: string | null, name: string, onChange: (value: string | null) => void): HTMLInputElement {
-  const input = h('input', { type: 'date', value, 'data-field': name })
-  input.addEventListener('change', () => onChange(input.value || null))
-  return input
-}
-
-function select(options: string[][], value: string, name: string, onChange: (value: string) => void): HTMLSelectElement {
-  const element = h('select', { 'data-field': name }, ...options.map(([key, label]) => h('option', { value: key, selected: key === value }, label)))
-  element.addEventListener('change', () => onChange(element.value))
-  return element
 }

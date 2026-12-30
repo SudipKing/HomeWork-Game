@@ -2,6 +2,7 @@ import type { Engine } from '../contract/engine'
 import type { Ui, UiActions } from '../contract/ui'
 import type { Place } from '../contract/world'
 import { rooms, type Store } from '../state/store'
+import { openAddMore } from './add-more'
 import { samePlace } from './agenda'
 import { baseCamp } from './base-camp'
 import { openBossFight } from './boss-fight'
@@ -26,6 +27,7 @@ import './styles/upload.css'
 import './styles/task.css'
 import './styles/quest.css'
 import './styles/plan.css'
+import './styles/add-more.css'
 import './styles/boss.css'
 import './styles/celebrate.css'
 
@@ -75,6 +77,7 @@ export function createUi(root: HTMLElement, store: Store, planner: PlanSource, e
     openItem: (itemId) => (store.findTask(itemId) ? shell.openTask(itemId) : shell.openBoss(itemId)),
     openPlan: (tab) => openPlanPanel(shell, tab),
     openStudyTime: () => openStudyTime(shell),
+    openAddMore: (courseId) => openAddMore(shell, courseId ?? (place.kind === 'outside' ? undefined : place.courseId)),
   }
   const hud = new Hud(shell)
   const celebrations = new Celebrations(partyLayer, () => hud.coinRect(), () => dialogs.busy, hud.dock)

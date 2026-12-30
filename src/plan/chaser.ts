@@ -1,5 +1,6 @@
 import type { IsoDate } from '../contract/course'
 import type { Chaser, ChaserMood, ItemPlan, PlanItem } from '../contract/plan'
+import { classLabel } from '../state/class-label'
 import { daysBetween } from '../engine/draft/dates'
 
 /** Threat an item reaches when it only just fits. The rest is kept for work that no longer does. */
@@ -15,7 +16,7 @@ export function findChaser(items: PlanItem[], plans: ReadonlyMap<string, ItemPla
     const wins = best === null || threat > best.threat || (threat === best.threat && isSooner(item.due, best.item.due!, today))
     if (wins) best = { item, threat }
   }
-  return best && { itemId: best.item.id, title: best.item.title, threat: best.threat, mood: moodFor(best.threat) }
+  return best && { itemId: best.item.id, title: classLabel(best.item.courseCode, best.item.title), threat: best.threat, mood: moodFor(best.threat) }
 }
 
 /** On a tie, work that can still be handed in on time comes before overdue work. */

@@ -1,10 +1,11 @@
-import type { Boss, Course, CourseDraft, DraftExam, DraftTask, Floor, IsoDate, Material, Room, Task, TaskKind } from '../../contract/course'
+import type { Boss, Course, CourseDraft, DraftExam, Floor, IsoDate, Material, Room } from '../../contract/course'
 import { addDays, isIsoDate, schoolMonday } from '../draft/dates'
+import { classLabel } from '../../state/class-label'
 import { bossName } from './boss-names'
+import { toTask, wholeNumber } from './to-task'
 
 const MAX_WEEKS = 40
 const COINS = { midterm: 150, final: 300 }
-const KINDS: TaskKind[] = ['reading', 'homework', 'quiz', 'project', 'lab', 'discussion', 'study']
 
 /** Gives the date a week starts, or null to count forward from the draft's start date. */
 export type WeekStart = (week: number) => IsoDate | null
@@ -71,7 +72,7 @@ function stackFloors(id: string, rooms: Room[], exams: DraftExam[], isCumulative
       weeks: exam.kind === 'final' && isCumulative ? everything : [...covered],
       coins: COINS[exam.kind],
     }
-    floors.push({ id: `${id}-floor-${floors.length + 1}`, kind: 'exam', name: exam.title, boss })
+    floors.push({ id: `${id}-floor-${floors.length + 1}`, kind: 'exam', name: classLabel(code.trim(), exam.title), boss })
   })
   addWeeks(rooms.length)
   return floors
@@ -81,24 +82,6 @@ function compareExams(a: DraftExam, b: DraftExam): number {
   return a.week - b.week || Number(a.kind === 'final') - Number(b.kind === 'final') || (a.date ?? '9999').localeCompare(b.date ?? '9999')
 }
 
-function toTask(task: DraftTask, id: string, week: number): Task {
-  const minutes = wholeNumber(task.minutes, 5, 6000, 45)
-  return {
-    ...task,
-    id,
-    week,
-    minutes,
-    title: task.title.trim() || 'Untitled task',
-    kind: KINDS.includes(task.kind) ? task.kind : 'homework',
-    due: isIsoDate(task.due) ? task.due : null,
-    coins: Math.min(60, Math.max(5, Math.round(minutes / 25) * 5)),
-  }
-}
-
 function countWeeks(startDate: IsoDate, week: number): IsoDate {
   return week === 1 ? startDate : addDays(schoolMonday(startDate), (week - 1) * 7)
-}
-
-function wholeNumber(value: number, low: number, high: number, fallback: number): number {
-  return Number.isFinite(value) ? Math.min(high, Math.max(low, Math.round(value))) : fallback
 }

@@ -6,6 +6,7 @@ import { createBattle, missedQuestions, scoreBattle, weeksToStudy, type Battle, 
 import { coinsText } from './celebrate'
 import { formatDate, relativeDay, today } from './dates'
 import { h, plural, type Child } from './dom'
+import { dateInput, field } from './fields'
 import { icon } from './icons'
 import { createMonster } from './monster'
 import { createSpring, reducedMotion, replay } from './motion'
@@ -95,6 +96,7 @@ export function openBossFight(shell: Shell, bossId: string, startNow = false): v
       .filter((task) => !store.isDone(task.id)).length
     const beaten = store.isBeaten(bossId)
     const date = boss.exam.date
+    const dateField = field('Exam date', dateInput(date, `${bossId}-date`, (next) => { store.setDate(bossId, next); intro() }), 'fight-date')
     const start = h('button', { class: 'btn btn-primary', type: 'button', on: { click: begin } }, saved.has(bossId) ? 'Continue the fight' : beaten ? 'Practise again' : 'Start the fight')
     showStage(
       'intro',
@@ -103,6 +105,8 @@ export function openBossFight(shell: Shell, bossId: string, startNow = false): v
         ? 'You already beat this one. Fight it again for practice, nothing is at stake.'
         : `It guards ${weekRange(boss.weeks)}. Answer 7 of its 10 questions to win ${coinsText(boss.coins)}. Losing costs nothing.`),
       h('div', { class: 'dialog-actions' }, start),
+      course.materials.length < 2 && h('p', { class: 'fight-tip' }, 'With only a syllabus, it mostly asks about study skills. ', h('button', { class: 'text-btn', type: 'button', on: { click: () => shell.openAddMore(course.id) } }, 'Add notes or readings'), ' for real questions.'),
+      !beaten && dateField,
       !beaten && why,
       !beaten && work.element,
       open > 0 && !beaten && h('p', { class: 'fight-open' }, `${plural(open, 'task')} still open in those weeks. You can fight anyway.`),

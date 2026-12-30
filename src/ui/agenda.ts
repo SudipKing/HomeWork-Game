@@ -1,5 +1,6 @@
 import type { Course, IsoDate } from '../contract/course'
 import type { Place } from '../contract/world'
+import { classLabel } from '../state/class-label'
 import type { Store } from '../state/store'
 import { daysBetween } from './dates'
 
@@ -27,7 +28,7 @@ export function agenda(store: Store, courseId: string | null): AgendaItem[] {
       if (floor.kind === 'exam') {
         const { boss } = floor
         items.push({
-          id: boss.id, type: 'boss', course, title: boss.exam.title, kind: boss.exam.kind, week: boss.exam.week,
+          id: boss.id, type: 'boss', course, title: classLabel(course.code, boss.exam.title), kind: boss.exam.kind, week: boss.exam.week,
           due: boss.exam.date, minutes: minutesLeft(store, boss.id), done: store.isBeaten(boss.id),
           place: { kind: 'floor', courseId: course.id, floorId: floor.id },
         })

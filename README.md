@@ -14,6 +14,8 @@ Turn your syllabus into a house, then clear it room by room before the exams wak
 4. Exams are monsters. Get 7 of 10 questions right to beat one.
 5. Finish everything to score 100/100 and turn the house gold.
 
+New homework during the term? Press `T`, then **Add**, to drop in more files or type it in. You can edit or remove any assignment later.
+
 Watch out for the clock. It carries your most urgent deadline, and it gets bigger and faster as you run out of time.
 
 | Your house | Your plan | An exam |

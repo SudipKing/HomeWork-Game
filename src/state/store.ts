@@ -1,5 +1,7 @@
-import type { Boss, Course, ExamKind, Room, Task } from '../contract/course'
+import type { Boss, Course, DraftTask, ExamKind, IsoDate, Material, Room, Task } from '../contract/course'
 import type { PlanItem, StudySettings } from '../contract/plan'
+import { classLabel } from './class-label'
+import { toTask } from '../engine/build/to-task'
 
 export const PLOT_COUNT = 6
 const ROOM_CLEAR_BONUS = 25
@@ -14,6 +16,8 @@ export type Change =
   | { kind: 'work-logged'; itemId: string; minutes: number }
   | { kind: 'estimate-changed'; itemId: string }
   | { kind: 'settings-changed' }
+  /** Tasks, dates or files in a finished house were added, edited or removed. */
+  | { kind: 'course-edited'; courseId: string }
 
 export interface TaskPlace {
   course: Course
@@ -28,6 +32,7 @@ export class Store {
   private readonly beaten = new Set<string>()
   private readonly logged = new Map<string, number>()
   private readonly estimates = new Map<string, number>()
+  private added = 0
   private studySettings: StudySettings = { minutesByWeekday: Array<number>(7).fill(120) }
   private readonly listeners = new Set<(change: Change) => void>()
 
@@ -97,6 +102,55 @@ export class Store {
     this.checkGold(found.course)
   }
 
+  addTasks(courseId: string, drafts: DraftTask[]): void {
+    const course = this.course(courseId)
+    if (!course || drafts.length === 0) return
+    for (const draft of drafts) {
+      const room = nearestRoom(course, draft.week)
+      room.tasks.push(toTask(draft, `${course.id}-added-${++this.added}`, room.week))
+      sortByDue(room)
+    }
+    this.edited(course)
+  }
+
+  updateTask(taskId: string, changes: Partial<DraftTask>): void {
+    const place = this.findTask(taskId)
+    if (!place) return
+    const { course, room, task } = place
+    const target = nearestRoom(course, changes.week ?? task.week)
+    room.tasks.splice(room.tasks.indexOf(task), 1)
+    target.tasks.push(toTask({ ...task, ...changes }, task.id, target.week))
+    sortByDue(target)
+    if (changes.minutes !== undefined) this.estimates.delete(taskId)
+    this.edited(course)
+  }
+
+  removeTask(taskId: string): void {
+    const place = this.findTask(taskId)
+    if (!place) return
+    const wasGold = this.score(place.course) === 100
+    place.room.tasks.splice(place.room.tasks.indexOf(place.task), 1)
+    this.edited(place.course)
+    if (!wasGold) this.checkGold(place.course)
+  }
+
+  /** Changes the due date of a task or the date of an exam. */
+  setDate(itemId: string, date: IsoDate | null): void {
+    if (this.findTask(itemId)) return this.updateTask(itemId, { due: date, doubt: undefined })
+    const found = this.findBoss(itemId)
+    if (!found) return
+    found.boss.exam.date = date
+    delete found.boss.exam.doubt
+    this.edited(found.course)
+  }
+
+  addMaterials(courseId: string, materials: Material[]): void {
+    const course = this.course(courseId)
+    if (!course || materials.length === 0) return
+    course.materials = [...course.materials, ...materials]
+    this.edited(course)
+  }
+
   get settings(): StudySettings {
     return this.studySettings
   }
@@ -135,11 +189,11 @@ export class Store {
 
   planItems(): PlanItem[] {
     const item = (course: Course, id: string, title: string, due: string | null, done: boolean): PlanItem => ({
-      id, courseId: course.id, title, due, done, estimate: this.estimate(id), logged: this.loggedMinutes(id),
+      id, courseId: course.id, courseCode: course.code, title, due, done, estimate: this.estimate(id), logged: this.loggedMinutes(id),
     })
     return this.courses.flatMap((course) => [
       ...rooms(course).flatMap((room) => room.tasks.map((task) => item(course, task.id, task.title, task.due, this.done.has(task.id)))),
-      ...bosses(course).map((boss) => ({ ...item(course, boss.id, boss.exam.title, boss.exam.date, this.beaten.has(boss.id)), exam: true })),
+      ...bosses(course).map((boss) => ({ ...item(course, boss.id, classLabel(course.code, boss.exam.title), boss.exam.date, this.beaten.has(boss.id)), exam: true })),
     ])
   }
 
@@ -165,6 +219,10 @@ export class Store {
     return total
   }
 
+  private edited(course: Course): void {
+    this.emit({ kind: 'course-edited', courseId: course.id })
+  }
+
   private checkGold(course: Course): void {
     if (this.score(course) === 100) this.emit({ kind: 'course-gold', courseId: course.id })
   }
@@ -180,4 +238,13 @@ export function rooms(course: Course): Room[] {
 
 export function bosses(course: Course): Boss[] {
   return course.floors.flatMap((floor) => (floor.kind === 'exam' ? [floor.boss] : []))
+}
+
+function nearestRoom(course: Course, week: number): Room {
+  const all = rooms(course)
+  return all.reduce((best, room) => (Math.abs(room.week - week) < Math.abs(best.week - week) ? room : best))
+}
+
+function sortByDue(room: Room): void {
+  room.tasks.sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'))
 }

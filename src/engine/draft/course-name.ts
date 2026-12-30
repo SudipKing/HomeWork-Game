@@ -39,7 +39,23 @@ export function findCourseName(materials: Material[], linesOf: (material: Materi
     const title = findTitle(linesOf(material).slice(0, 40), code)
     if (title) return { code, title }
   }
-  return { code, title: null }
+  return { code, title: code ? null : findNameWithoutCode(materials, linesOf) }
+}
+
+/** Some classes have no code: "Introduction to Biology Syllabus", or a file named after the class. */
+function findNameWithoutCode(materials: Material[], linesOf: (material: Material) => string[]): string | null {
+  for (const material of materials) {
+    const heading = linesOf(material).slice(0, 12).find((line) => /\bsyllabus\b/i.test(line) && line.length < 100)
+    const title = heading && tidyTitle(heading)
+    if (title && isTitle(title)) return title
+  }
+  for (const material of materials) {
+    const base = material.fileName.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ')
+    if (!/\bsyllabus\b/i.test(base)) continue
+    const title = tidyTitle(base)
+    if (title && /\p{L}{3}/u.test(title)) return title[0].toUpperCase() + title.slice(1)
+  }
+  return null
 }
 
 function codesIn(text: string): string[] {
