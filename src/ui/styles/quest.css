@@ -1,0 +1,188 @@
+.panel.quest-log {
+  width: min(100%, 700px);
+}
+
+.log-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.log-summary strong {
+  font: 600 2rem/1.1 var(--display);
+  color: var(--accent-text);
+}
+
+.late-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--bad-text);
+  font-weight: 700;
+  align-self: center;
+}
+
+.log-list,
+.log-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+
+.log-section {
+  gap: 8px;
+}
+
+.log-section h3,
+.log-section summary {
+  font: 600 1.0625rem/1.4 var(--display);
+}
+
+.log-section summary {
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.log-section.is-overdue h3 {
+  color: var(--bad-text);
+}
+
+.log-rows {
+  display: grid;
+  gap: 6px;
+}
+
+.log-row {
+  display: flex;
+  align-items: center;
+  padding-right: 6px;
+  background: var(--raised);
+  border-radius: var(--cut);
+  transition: transform 0.5s var(--bouncy);
+}
+
+@media (hover: hover) {
+  .log-row:hover {
+    transform: translateX(5px);
+  }
+}
+
+.log-row:has(.log-open:active) {
+  transform: scale(1.012, 0.95);
+  transition-duration: 0.07s;
+}
+
+.log-open {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 9px 8px 9px 10px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--cut);
+  cursor: pointer;
+}
+
+.log-kind {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  color: var(--accent-text);
+  background: var(--panel);
+  border-radius: var(--cut-small);
+}
+
+.log-kind.is-boss {
+  color: var(--bad-text);
+  background: var(--bad-fill);
+}
+
+.log-row.is-done .log-kind {
+  color: var(--good-text);
+  background: var(--good-fill);
+}
+
+.log-text,
+.log-when {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.log-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.is-done .log-title {
+  font-weight: 400;
+}
+
+.log-note,
+.log-when {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.log-when {
+  text-align: right;
+}
+
+.is-overdue .log-when span:first-child {
+  color: var(--bad-text);
+  font-weight: 600;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px 12px 32px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.empty p {
+  max-width: 38ch;
+  text-wrap: balance;
+}
+
+.empty .icon {
+  width: 56px;
+  height: 56px;
+  stroke-width: 1.5;
+}
+
+@media (max-width: 560px) {
+  .log-open {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 12px;
+  }
+
+  .log-kind {
+    grid-row: span 2;
+  }
+
+  .log-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .log-when {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    text-align: left;
+  }
+}

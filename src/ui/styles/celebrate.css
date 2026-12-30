@@ -1,0 +1,162 @@
+.toasts {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 8px);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: min(92vw, 460px);
+  translate: -50% 0;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  color: #2a2440;
+  font-weight: 600;
+  background: #f4ead2;
+  border-radius: var(--cut);
+  box-shadow: 0 5px 0 #b89c62, var(--lift);
+  overflow-wrap: anywhere;
+  animation: toast-in 0.7s var(--springy);
+}
+
+.toast .icon {
+  color: #854b00;
+}
+
+.toast.is-leaving,
+.banner.is-leaving {
+  animation: panel-out 0.2s ease-in both;
+}
+
+[data-input='touch'] .toasts {
+  bottom: calc(var(--safe-bottom) + 144px);
+}
+
+.banner-spot {
+  position: absolute;
+  top: 17vh;
+  left: 50%;
+  width: min(92vw, 540px);
+  translate: -50% 0;
+}
+
+.banner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 14px 18px 20px;
+  color: #10302a;
+  background: var(--moss);
+  border-radius: var(--cut-big);
+  box-shadow: 0 8px 0 #1e8069, var(--lift);
+  animation: jelly 0.8s both;
+}
+
+.banner .icon-btn:hover {
+  background: rgb(0 0 0 / 0.1);
+}
+
+.banner-seal {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  color: var(--moss);
+  background: #10302a;
+  border-radius: 47% 53% 50% 50% / 52% 48% 52% 48%;
+  animation: seal 0.9s 0.1s both;
+}
+
+.banner-seal .icon {
+  width: 34px;
+  height: 34px;
+  stroke-width: 3;
+}
+
+.banner-text {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.banner-text strong {
+  font: 600 1.5rem/1.15 var(--display);
+}
+
+.banner.is-gold {
+  color: #2a1a08;
+  background: var(--amber);
+  box-shadow: 0 8px 0 var(--amber-edge), 0 0 90px rgb(255 181 71 / 0.45), var(--lift);
+}
+
+.is-gold .banner-seal {
+  width: 92px;
+  height: 92px;
+  color: #6d3c00;
+  background: #ffe2a6;
+  box-shadow: inset 0 0 0 6px #d98a1f, 0 5px 0 #8a4f0a;
+}
+
+.is-gold .banner-seal strong {
+  font: 700 1.75rem/1 var(--display);
+}
+
+.flying-coin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+}
+
+.flying-coin .coin {
+  width: 100%;
+  height: 100%;
+  animation: coin-spin 0.5s linear infinite;
+}
+
+.scrap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 10px;
+  height: 15px;
+  border-radius: 2px 4px 3px 5px;
+}
+
+@keyframes coin-spin {
+  50% { transform: scaleX(0.15); }
+}
+
+@keyframes toast-in {
+  from { opacity: 0; translate: 0 40px; scale: 0.85; }
+}
+
+@keyframes seal {
+  0% { scale: 0; rotate: -60deg; }
+  45% { scale: 1.25; rotate: 14deg; }
+  70% { scale: 0.92; rotate: -6deg; }
+  100% { scale: 1; rotate: 0deg; }
+}
+
+@media (max-width: 560px) {
+  .banner {
+    gap: 12px;
+    padding-left: 14px;
+  }
+
+  .is-gold .banner-seal {
+    width: 68px;
+    height: 68px;
+  }
+
+  .is-gold .banner-seal strong,
+  .banner-text strong {
+    font-size: 1.25rem;
+  }
+}

@@ -1,0 +1,236 @@
+.btn,
+.icon-btn,
+.chip {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn {
+  --face: var(--raised);
+  --edge: var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-height: 48px;
+  padding: 0.55em 1.25em;
+  background: var(--face);
+  box-shadow: 0 5px 0 var(--edge);
+  border-radius: var(--cut);
+  font-weight: 700;
+  transition: transform 0.55s var(--bouncy), box-shadow 0.55s var(--bouncy), background 0.2s;
+}
+
+.btn-primary {
+  --face: var(--amber);
+  --edge: var(--amber-edge);
+  color: #2a1a08;
+}
+
+.btn-big {
+  min-height: 58px;
+  padding-inline: 1.6em;
+  font-size: 1.125rem;
+}
+
+.btn-small {
+  min-height: 40px;
+  padding: 0.3em 0.9em;
+  font-size: 0.9375rem;
+  border-radius: var(--cut-small);
+  box-shadow: 0 3px 0 var(--edge);
+}
+
+@media (hover: hover) {
+  .btn:not(:disabled):hover {
+    transform: translateY(-2px) rotate(-0.6deg);
+    box-shadow: 0 7px 0 var(--edge);
+  }
+
+  .icon-btn:hover .icon {
+    transform: rotate(-9deg) scale(1.12);
+  }
+}
+
+.btn:not(:disabled):active {
+  transform: translateY(5px) scale(1.035, 0.93);
+  box-shadow: 0 0 0 var(--edge);
+  transition-duration: 0.07s;
+}
+
+.btn:disabled {
+  cursor: default;
+  color: var(--muted);
+  --face: var(--sunken);
+  --edge: transparent;
+}
+
+.btn.is-working {
+  color: var(--text);
+  background: linear-gradient(100deg, var(--sunken) 35%, var(--raised) 50%, var(--sunken) 65%) 0 0 / 220% 100%;
+  animation: working 1.2s linear infinite;
+}
+
+@keyframes working {
+  from { background-position: 120% 0; }
+  to { background-position: -100% 0; }
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
+  background: transparent;
+  border-radius: var(--cut-small);
+  transition: background 0.2s, transform 0.5s var(--bouncy);
+}
+
+.icon-btn .icon {
+  transition: transform 0.5s var(--bouncy);
+}
+
+.icon-btn:hover {
+  background: var(--raised);
+}
+
+.icon-btn:active {
+  transform: scale(1.08, 0.86);
+  transition-duration: 0.07s;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  max-width: 100%;
+  min-height: 40px;
+  padding: 0.3em 1em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--raised);
+  border-radius: 20px;
+  font-weight: 600;
+  transition: transform 0.5s var(--bouncy), background 0.2s;
+}
+
+.chip:active {
+  transform: scale(1.06, 0.9);
+  transition-duration: 0.07s;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--amber);
+  color: #2a1a08;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  align-content: start;
+}
+
+.field label {
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+.optional {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+input:not([type='file']),
+select {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0.45em 0.75em;
+  font: inherit;
+  color: var(--text);
+  background-color: var(--sunken);
+  border: 2px solid var(--field-line);
+  border-radius: var(--cut-small);
+  transition: border-color 0.2s;
+}
+
+input::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline-offset: 0;
+  border-color: var(--focus);
+}
+
+[aria-invalid='true'] {
+  border-color: var(--ember) !important;
+  animation: nudge 0.4s;
+}
+
+@keyframes nudge {
+  25% { transform: translateX(-6px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-2px); }
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: 44px minmax(44px, 1fr) 44px;
+  align-items: center;
+  gap: 4px;
+}
+
+.stepper .icon-btn {
+  background: var(--raised);
+}
+
+.stepper input {
+  text-align: center;
+  appearance: textfield;
+  padding-inline: 0;
+}
+
+.stepper input::-webkit-inner-spin-button {
+  display: none;
+}
+
+.note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 14px;
+  background: var(--warn-fill);
+  border-radius: var(--cut-small);
+  text-align: left;
+}
+
+.note .icon {
+  color: var(--accent-text);
+}
+
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.7em;
+  height: 1.7em;
+  padding: 0 0.35em;
+  font: 700 0.875rem/1 var(--body);
+  color: var(--text);
+  background: var(--raised);
+  border-radius: 6px 7px 6px 8px;
+  box-shadow: 0 2px 0 var(--line);
+}
