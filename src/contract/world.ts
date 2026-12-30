@@ -1,3 +1,5 @@
+import type { Chaser } from './plan'
+
 export type Theme = 'dark' | 'light'
 
 export type Place =
@@ -12,6 +14,7 @@ export type InteractTarget =
   | { kind: 'task'; taskId: string }
   | { kind: 'boss'; bossId: string }
   | { kind: 'stairs'; floorId: string }
+  | { kind: 'chaser'; itemId: string }
   | { kind: 'exit' }
 
 export interface WorldEvents {
@@ -20,6 +23,8 @@ export interface WorldEvents {
   /** The player used something. The world handles exit, stairs, house and room travel itself. */
   onInteract(target: InteractTarget): void
   onPlace(place: Place): void
+  /** The chaser reached the player. Fires once per catch. */
+  onCaught(itemId: string): void
 }
 
 export interface World {
@@ -37,5 +42,7 @@ export interface World {
   playRoomCleared(roomId: string): void
   playBoss(bossId: string, action: 'hit' | 'attack' | 'defeated' | 'victorious'): void
   playGold(courseId: string): void
+  /** Called whenever the plan changes. Null means nothing is chasing. */
+  setChaser(chaser: Chaser | null): void
   dispose(): void
 }

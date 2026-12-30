@@ -1,7 +1,9 @@
-import type { Boss, Course, Room, Task } from '../contract/course'
+import type { Boss, Course, ExamKind, Room, Task } from '../contract/course'
+import type { PlanItem, StudySettings } from '../contract/plan'
 
 export const PLOT_COUNT = 6
 const ROOM_CLEAR_BONUS = 25
+const EXAM_STUDY_MINUTES: Record<ExamKind, number> = { midterm: 240, final: 360 }
 
 export type Change =
   | { kind: 'course-added'; courseId: string }
@@ -9,6 +11,9 @@ export type Change =
   | { kind: 'room-cleared'; roomId: string }
   | { kind: 'boss-defeated'; bossId: string }
   | { kind: 'course-gold'; courseId: string }
+  | { kind: 'work-logged'; itemId: string; minutes: number }
+  | { kind: 'estimate-changed'; itemId: string }
+  | { kind: 'settings-changed' }
 
 export interface TaskPlace {
   course: Course
@@ -21,6 +26,9 @@ export class Store {
   readonly courses: Course[] = []
   private readonly done = new Set<string>()
   private readonly beaten = new Set<string>()
+  private readonly logged = new Map<string, number>()
+  private readonly estimates = new Map<string, number>()
+  private studySettings: StudySettings = { minutesByWeekday: Array<number>(7).fill(120) }
   private readonly listeners = new Set<(change: Change) => void>()
 
   subscribe(listener: (change: Change) => void): () => void {
@@ -87,6 +95,52 @@ export class Store {
     this.beaten.add(bossId)
     this.emit({ kind: 'boss-defeated', bossId })
     this.checkGold(found.course)
+  }
+
+  get settings(): StudySettings {
+    return this.studySettings
+  }
+
+  setSettings(settings: StudySettings): void {
+    this.studySettings = settings
+    this.emit({ kind: 'settings-changed' })
+  }
+
+  estimate(itemId: string): number {
+    const corrected = this.estimates.get(itemId)
+    if (corrected !== undefined) return corrected
+    const task = this.findTask(itemId)?.task
+    if (task) return task.minutes
+    const boss = this.findBoss(itemId)?.boss
+    return boss ? EXAM_STUDY_MINUTES[boss.exam.kind] : 0
+  }
+
+  setEstimate(itemId: string, minutes: number): void {
+    this.estimates.set(itemId, Math.max(5, Math.round(minutes)))
+    this.emit({ kind: 'estimate-changed', itemId })
+  }
+
+  loggedMinutes(itemId: string): number {
+    return this.logged.get(itemId) ?? 0
+  }
+
+  /** Negative minutes undo an earlier entry. */
+  logWork(itemId: string, minutes: number): void {
+    const before = this.loggedMinutes(itemId)
+    const after = Math.max(0, before + Math.round(minutes))
+    if (after === before) return
+    this.logged.set(itemId, after)
+    this.emit({ kind: 'work-logged', itemId, minutes: after - before })
+  }
+
+  planItems(): PlanItem[] {
+    const item = (course: Course, id: string, title: string, due: string | null, done: boolean): PlanItem => ({
+      id, courseId: course.id, title, due, done, estimate: this.estimate(id), logged: this.loggedMinutes(id),
+    })
+    return this.courses.flatMap((course) => [
+      ...rooms(course).flatMap((room) => room.tasks.map((task) => item(course, task.id, task.title, task.due, this.done.has(task.id)))),
+      ...bosses(course).map((boss) => item(course, boss.id, boss.exam.title, boss.exam.date, this.beaten.has(boss.id))),
+    ])
   }
 
   /** Whole number from 0 to 100. Only reaches 100 when everything is finished. */

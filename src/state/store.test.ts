@@ -42,3 +42,17 @@ test('a plot holds one house', () => {
   store.addCourse(course())
   expect(() => store.addCourse({ ...course(), id: 'd' })).toThrow()
 })
+
+test('plan items carry corrected estimates, logged work and exam study time', () => {
+  const store = new Store()
+  store.addCourse(course())
+  store.setEstimate('a', 200)
+  store.logWork('a', 50)
+  store.logWork('a', -80)
+  store.logWork('a', 30)
+  store.setDone('b', true)
+  const items = new Map(store.planItems().map((item) => [item.id, item]))
+  expect(items.get('a')).toMatchObject({ estimate: 200, logged: 30, done: false })
+  expect(items.get('b')).toMatchObject({ estimate: 60, done: true })
+  expect(items.get('boss')).toMatchObject({ estimate: 360, title: 'Final' })
+})

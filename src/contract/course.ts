@@ -23,6 +23,8 @@ export interface DraftTask {
   due: IsoDate | null
   minutes: number
   details: string
+  /** Why the due date or week may be wrong, for the student to check. */
+  doubt?: string
 }
 
 export interface DraftExam {
@@ -32,6 +34,8 @@ export interface DraftExam {
   /** The exam's floor comes after this week's room. */
   week: number
   date: IsoDate | null
+  /** Why the date may be wrong, for the student to check. */
+  doubt?: string
 }
 
 /** What the engine understood. The student corrects this before the house is built. */

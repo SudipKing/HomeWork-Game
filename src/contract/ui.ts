@@ -17,6 +17,8 @@ export interface Ui {
   openUpload(plot: number): void
   openTask(taskId: string): void
   openBoss(bossId: string): void
+  /** The chaser caught the player. Opens that task or exam with a nudge to start. */
+  openCaught(itemId: string): void
   /** Shown when WebGL is unavailable or the world fails to load. */
   showFatal(message: string): void
 }
