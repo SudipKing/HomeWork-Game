@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import type { Boss, Course, Material } from '../../contract/course'
 import { buildCourse } from '../build/build-course'
 import { draftCourse } from '../draft/draft-course'
+import { createEngine } from '../engine'
 import * as fixtures from '../testing/fixtures'
 import * as messy from '../testing/messy-fixtures'
 import { createQuestions } from './create-questions'
@@ -121,4 +122,34 @@ test('a very large reading stays quick', () => {
   const start = performance.now()
   createQuestions(course, bosses(course)[0].id, 1)
   expect(performance.now() - start).toBeLessThan(3000)
+})
+
+test('syllabus policies never become questions, but its definitions can', async () => {
+  const text = `ENGR 215 Signals and Systems
+Winter 2027 Syllabus
+Quarter begins January 4, 2027
+Week 1 (Jan 4) Signals
+Week 2 (Jan 11) Convolution
+Week 3 (Jan 18) Midterm exam January 21
+KEY IDEAS
+Convolution is the integral of the product of two functions after one is reversed and shifted.
+A phasor is a complex number that represents the amplitude and phase of a sinusoid.
+Aliasing is the overlap of copies of a spectrum after sampling too slowly.
+A filter is a system that removes part of the spectrum of a signal.
+The impulse response is the output of a system when its input is a unit impulse.
+ACADEMIC HONESTY
+Cheating is a serious offense. Do not under any circumstances copy a solution from a classmate, either in part or in whole.
+Discussing an approach to solve a problem is permissible, but examining another solution is not acceptable.
+SAFETY
+When an alarm sounds, evacuate the building immediately and meet near the parking lot south of the library.
+Safety escorts are the people available to accompany anyone to a vehicle at night.`
+  const engine = createEngine()
+  const material = { id: 'm', fileName: 'syllabus.txt', text }
+  const course = engine.buildCourse(await engine.draftCourse([material]), [material], 0)
+  const boss = course.floors.flatMap((floor) => (floor.kind === 'exam' ? [floor.boss] : []))[0]
+  const seen: string[] = []
+  for (let seed = 1; seed <= 20; seed++)
+    for (const question of await engine.createQuestions(course, boss.id, seed)) seen.push(`${question.prompt} ${question.choices.join(' ')} ${question.explanation}`)
+  expect(seen.join('\n')).not.toMatch(/cheating|circumstances|alarm|escort|permissible|parking/i)
+  expect(seen.join('\n')).toMatch(/phasor/i)
 })

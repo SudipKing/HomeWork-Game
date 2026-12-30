@@ -16,6 +16,10 @@ const MAX_SENTENCES = 4000
 const MAX_CHARACTERS = 600_000
 const ABOUT_CLASS =
   /\b(?:students?|you(?:r|'ll| will)?|class(?:es)?|course|syllabus|credits?|due|homeworks?|assignments?|quiz(?:zes)?|exams?|midterm|submit|canvas|points?|textbook|lectures?|prerequisites?|deadline|copyright|all rights reserved|isbn|office|chapter|figure|we|our|i)\b/i
+/** A syllabus is mostly policy, so only sentences that plainly explain a term are safe to quiz on. */
+const EXPLAINS = /^(?:(?:an?|the)\s)?[\p{L}\d][\p{L}\d' -]{1,60}?\s(?:is|are|refers? to|means?)\s(?:an?|the|any|how|when|what)\b/iu
+const POLICY =
+  /\b(?:cheat\w*|plagiari\w*|honesty|misconduct|integrity|offen[sc]e|polic(?:y|ies)|classmates?|instructors?|professor|university|college|campus|catalog|disabilit\w*|accommodations?|counsel\w*|safety|emergenc\w*|evacuat\w*|escorts?|buildings?|parking|tuition|enroll\w*|absen\w*|attendance|participation|grades?|grading|percent|excuse[sd]?|reschedul\w*|discord|zoom|panopto|email|website|https?|responsibility|tentative|schedule)\b/i
 const ENDS_SENTENCE = /[.!?:]["')]?$/
 const SPLIT = /(?<!\b(?:e\.g|i\.e|etc|vs|[Ff]ig|Dr|Mr|Ms|Mrs|Prof|cf|al|No|no|[Vv]ol|pp|[Cc]h|[Ss]ec|St|approx)\.)(?<=[.!?]["')]?)\s+(?=["(]?[A-Z])/
 
@@ -41,6 +45,7 @@ function readMaterial(course: Course, material: Material): Sentence[] {
     else if (isPlan) week = home
     for (const text of splitSentences(block)) {
       if (text.length < 25 || text.length > 320 || ADMIN_TEXT.test(text) || ABOUT_CLASS.test(text)) continue
+      if (isPlan && (!EXPLAINS.test(text) || POLICY.test(text))) continue
       sentences.push({ text, week: week ?? topicWeek(course, text), fileName: material.fileName })
     }
   }
