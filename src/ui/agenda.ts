@@ -11,6 +11,7 @@ export interface AgendaItem {
   kind: string
   week: number
   due: IsoDate | null
+  /** Work still to do: the estimate less what is logged. */
   minutes: number
   done: boolean
   place: Place
@@ -27,7 +28,7 @@ export function agenda(store: Store, courseId: string | null): AgendaItem[] {
         const { boss } = floor
         items.push({
           id: boss.id, type: 'boss', course, title: boss.exam.title, kind: boss.exam.kind, week: boss.exam.week,
-          due: boss.exam.date, minutes: 0, done: store.isBeaten(boss.id),
+          due: boss.exam.date, minutes: minutesLeft(store, boss.id), done: store.isBeaten(boss.id),
           place: { kind: 'floor', courseId: course.id, floorId: floor.id },
         })
         continue
@@ -36,13 +37,21 @@ export function agenda(store: Store, courseId: string | null): AgendaItem[] {
         for (const task of room.tasks)
           items.push({
             id: task.id, type: 'task', course, title: task.title, kind: task.kind, week: room.week,
-            due: task.due, minutes: task.minutes, done: store.isDone(task.id),
+            due: task.due, minutes: minutesLeft(store, task.id), done: store.isDone(task.id),
             place: { kind: 'room', courseId: course.id, floorId: floor.id, roomId: room.id },
           })
     }
   }
   return items.sort(byDue)
 }
+
+export const minutesLeft = (store: Store, itemId: string): number =>
+  Math.max(0, store.estimate(itemId) - store.loggedMinutes(itemId))
+
+export const findItem = (store: Store, itemId: string): AgendaItem | undefined =>
+  agenda(store, null).find((item) => item.id === itemId)
+
+export const samePlace = (a: Place, b: Place): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 function byDue(a: AgendaItem, b: AgendaItem): number {
   if (a.due !== b.due) {

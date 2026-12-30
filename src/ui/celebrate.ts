@@ -24,8 +24,10 @@ export class Celebrations {
     private readonly layer: HTMLElement,
     private readonly coinSpot: () => DOMRect,
     private readonly isBusy: () => boolean,
+    toastHost: HTMLElement,
   ) {
-    layer.append(this.toasts, this.bannerSpot)
+    layer.append(this.bannerSpot)
+    toastHost.prepend(this.toasts)
   }
 
   toast(message: string, iconName: IconName = 'check'): void {

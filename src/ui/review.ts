@@ -17,10 +17,14 @@ type Item = { type: 'task'; value: DraftTask } | { type: 'exam'; value: DraftExa
 export function renderReview(dialog: Dialog, draft: CourseDraft, events: ReviewEvents): void {
   let editing: string | null = null
   let removed: Item | null = null
+  let started = 0
 
   const plan = h('div', { class: 'plan', role: 'group', 'aria-label': 'House plan' })
   const exams = h('section', { class: 'review-section' })
   const weeks = h('div', { class: 'review-weeks' })
+  const doubtText = h('span', {})
+  const doubtNext = h('button', { class: 'btn btn-small', type: 'button', on: { click: () => showDoubt() } })
+  const doubtBar = h('div', { class: 'doubt-bar', role: 'group', 'aria-label': 'Dates to check' }, icon('alert'), doubtText, doubtNext)
   const totals = h('span', { class: 'review-totals' })
   const status = h('div', { class: 'review-status', role: 'status' })
   const buildButton = h('button', { class: 'btn btn-primary', type: 'button', on: { click: () => void submit() } }, icon('house'), h('span', {}, 'Build the house'))
@@ -43,6 +47,45 @@ export function renderReview(dialog: Dialog, draft: CourseDraft, events: ReviewE
   const say = (message: string, isError = false): void => {
     status.classList.toggle('is-error', isError)
     status.replaceChildren(message)
+  }
+
+  const doubtful = (): Item[] => [
+    ...draft.tasks.filter((value) => value.doubt).map((value): Item => ({ type: 'task', value })),
+    ...draft.exams.filter((value) => value.doubt).map((value): Item => ({ type: 'exam', value })),
+  ].sort((a, b) => Number(a.type === 'task') - Number(b.type === 'task') || a.value.week - b.value.week)
+  started = doubtful().length
+
+  const renderDoubts = (): void => {
+    const count = doubtful().length
+    doubtBar.hidden = started === 0
+    doubtBar.classList.toggle('is-clear', count === 0)
+    doubtText.textContent = count === 0 ? 'All dates checked.' : `${plural(count, 'date')} to check. The files were not clear.`
+    doubtNext.hidden = count === 0
+    doubtNext.textContent = editing && doubtful().some((item) => item.value.id === editing) && count > 1 ? 'Show next' : 'Show me'
+  }
+
+  const showDoubt = (): void => {
+    const items = doubtful()
+    if (items.length === 0) return
+    const { value } = items[(items.findIndex((item) => item.value.id === editing) + 1) % items.length]
+    editing = value.id
+    renderItems()
+    focusField(`${value.id}-date`)
+  }
+
+  const settleDoubt = (item: Item): void => {
+    if (!item.value.doubt) return
+    delete item.value.doubt
+    renderDoubts()
+  }
+
+  /** Redrawing the row would throw away a date that is still being typed, so only its text changes. */
+  const dateChanged = (item: Item): void => {
+    settleDoubt(item)
+    const row = dialog.body.querySelector(`[data-field="${CSS.escape(`${item.value.id}-toggle`)}"]`)?.closest('.review-item')
+    row?.classList.remove('is-doubtful')
+    row?.querySelector('.doubt')?.remove()
+    row?.querySelector('.review-facts')?.replaceChildren(factsOf(item))
   }
 
   const renderPlan = (): void => {
@@ -85,6 +128,7 @@ export function renderReview(dialog: Dialog, draft: CourseDraft, events: ReviewE
       )
     }))
     renderPlan()
+    renderDoubts()
   }
 
   const sectionHead = (name: string, note: string, action: string, context: string, onAdd: () => void): HTMLElement =>
@@ -98,8 +142,6 @@ export function renderReview(dialog: Dialog, draft: CourseDraft, events: ReviewE
   const itemRow = (item: Item): HTMLElement => {
     const { value } = item
     const open = editing === value.id
-    const date = item.type === 'task' ? item.value.due : item.value.date
-    const facts = [date ? formatDate(date) : 'No date', item.type === 'task' ? formatMinutes(item.value.minutes || 0) : `after week ${value.week}`]
     const formId = uid('edit')
     const toggle = h(
       'button',
@@ -116,12 +158,20 @@ export function renderReview(dialog: Dialog, draft: CourseDraft, events: ReviewE
       },
       h('span', { class: `log-kind ${item.type === 'exam' ? 'is-boss' : ''}` }, kindIcon(value.kind)),
       h('span', { class: 'review-title' }, value.title || 'Untitled'),
-      h('span', { class: 'review-facts' }, facts.join(', ')),
+      h('span', { class: 'review-facts' }, factsOf(item)),
     )
     return h(
       'li',
-      { class: open ? 'review-item is-open' : 'review-item' },
+      { class: `review-item ${open ? 'is-open' : ''} ${value.doubt ? 'is-doubtful' : ''}` },
       h('div', { class: 'review-row' }, toggle, h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Remove ${value.title || 'this item'}`, on: { click: () => removeItem(item) } }, icon('trash'))),
+      value.doubt && h('div', { class: 'doubt' }, icon('alert'), h('p', {}, h('strong', {}, 'Check this. '), value.doubt),
+        h('button', { class: 'btn btn-small', type: 'button', 'aria-label': `The date for ${value.title || 'this item'} is right`, on: { click: () => {
+          settleDoubt(item)
+          if (open) editing = null
+          renderItems()
+          if (doubtful().length > 0) doubtNext.focus({ preventScroll: true })
+          else focusField(`${value.id}-toggle`)
+        } } }, 'It is right')),
       open && editForm(item, formId),
     )
   }
@@ -130,6 +180,7 @@ export function renderReview(dialog: Dialog, draft: CourseDraft, events: ReviewE
     const { value } = item
     const moved = (week: number): void => {
       value.week = week
+      settleDoubt(item)
       renderItems()
       focusField(`${value.id}-week`)
     }
@@ -147,7 +198,7 @@ export function renderReview(dialog: Dialog, draft: CourseDraft, events: ReviewE
         field('Title', titleField, 'is-wide'),
         field('Kind', select([['midterm', 'Midterm'], ['final', 'Final']], exam.kind, `${exam.id}-kind`, (next) => { exam.kind = next as ExamKind })),
         field('Comes after', weekField),
-        field('Date', dateInput(exam.date, `${exam.id}-date`, (next) => { exam.date = next })),
+        field('Date', dateInput(exam.date, `${exam.id}-date`, (next) => { exam.date = next; dateChanged(item) })),
         finish)
     }
     const task = item.value
@@ -157,7 +208,7 @@ export function renderReview(dialog: Dialog, draft: CourseDraft, events: ReviewE
       field('Title', titleField, 'is-wide'),
       field('Kind', select(taskKinds.map((kind) => [kind, kindLabels[kind]]), task.kind, `${task.id}-kind`, (next) => { task.kind = next as TaskKind })),
       field('Room', weekField),
-      field('Due', dateInput(task.due, `${task.id}-due`, (next) => { task.due = next })),
+      field('Due', dateInput(task.due, `${task.id}-date`, (next) => { task.due = next; dateChanged(item) })),
       field('Minutes', minutes),
       finish)
   }
@@ -225,6 +276,7 @@ export function renderReview(dialog: Dialog, draft: CourseDraft, events: ReviewE
   }
 
   dialog.body.replaceChildren(
+    doubtBar,
     h('div', { class: 'review' },
       h('div', { class: 'review-main' },
         draft.warnings.length > 0 && h('div', { class: 'warnings' }, icon('alert'), h('ul', {}, ...draft.warnings.map((warning) => h('li', {}, warning)))),
@@ -244,6 +296,11 @@ export function renderReview(dialog: Dialog, draft: CourseDraft, events: ReviewE
       h('div', { class: 'review-foot-actions' }, h('button', { class: 'btn btn-quiet', type: 'button', on: { click: events.back } }, icon('back'), h('span', {}, 'Files')), buildButton)),
   )
   renderItems()
+}
+
+function factsOf(item: Item): string {
+  const date = item.type === 'task' ? item.value.due : item.value.date
+  return `${date ? formatDate(date) : 'No date'}, ${item.type === 'task' ? formatMinutes(item.value.minutes || 0) : `after week ${item.value.week}`}`
 }
 
 function reveal(target: HTMLElement | null): void {

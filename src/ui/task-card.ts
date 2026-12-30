@@ -1,39 +1,45 @@
 import { rooms, type TaskPlace } from '../state/store'
+import { advice } from './advice'
 import { coinsText } from './celebrate'
-import { daysBetween, formatDate, formatMinutes, relativeDay, today } from './dates'
+import { daysBetween, formatDate, relativeDay, today } from './dates'
 import { h } from './dom'
 import { coin, icon, kindIcon, kindLabels } from './icons'
 import { tilt } from './motion'
 import type { Shell } from './shell'
+import { createWorkLog } from './work-log'
 
 export function openTaskCard(shell: Shell, taskId: string): void {
-  const { store, dialogs, celebrations } = shell
+  const { store, planner, dialogs, celebrations } = shell
   const found = store.findTask(taskId)
   if (!found) return
   const { course, room, task } = found
-  const dialog = dialogs.open({ title: task.title, className: 'task-card', dismissOnScrim: true })
+  const dialog = dialogs.open({ title: task.title, className: 'task-card', dismissOnScrim: true, onClosed: () => stop() })
   tilt(dialog.panel)
 
   const due = h('dd', {})
+  const why = h('p', { class: 'task-why' })
+  const work = createWorkLog(shell, taskId)
   const stamp = h('div', { class: 'stamp', 'aria-hidden': 'true' }, 'Done')
   const outcome = h('p', { class: 'task-outcome', role: 'status' })
   const actions = h('div', { class: 'dialog-actions' })
   dialog.panel.prepend(h('div', { class: 'card-pin', 'aria-hidden': 'true' }))
   dialog.panel.append(stamp)
 
-  dialog.body.append(
+  dialog.body.append(...[
     h('p', { class: 'task-from' }, h('span', { class: 'kind-tag' }, kindIcon(task.kind), kindLabels[task.kind]), `${course.code}, week ${room.week}`),
     h(
       'dl',
       { class: 'facts' },
       h('div', { class: 'fact' }, icon('calendar'), h('dt', {}, 'Due'), due),
-      h('div', { class: 'fact' }, icon('clock'), h('dt', {}, 'Takes about'), h('dd', {}, formatMinutes(task.minutes))),
       h('div', { class: 'fact' }, coin(), h('dt', {}, 'Worth'), h('dd', {}, coinsText(task.coins))),
     ),
+    task.doubt && h('p', { class: 'note' }, icon('alert'), h('span', {}, `Check this date. ${task.doubt}`)),
+    why,
+    work.element,
     h('div', { class: 'task-details', tabindex: task.details.length > 400 ? 0 : undefined }, task.details || 'No extra notes for this one.'),
     outcome,
     actions,
-  )
+  ].filter((part) => part !== undefined && part !== ''))
 
   const toggle = (done: boolean, from: Element): void => {
     const before = store.coins
@@ -56,6 +62,16 @@ export function openTaskCard(shell: Shell, taskId: string): void {
     if (refocus) primary.focus({ preventScroll: true })
   }
   render(false)
+  const describe = (): void => {
+    const item = store.planItems().find((candidate) => candidate.id === taskId)
+    const plan = planner.plan.items.get(taskId)
+    why.textContent = item && plan ? advice(item, plan, planner.plan.today) : ''
+    why.hidden = !why.textContent || item?.done === true
+    work.element.hidden = item?.done === true
+    work.refresh()
+  }
+  const stop = planner.subscribe(describe)
+  describe()
 }
 
 function renderDue(target: HTMLElement, date: string | null, done: boolean): void {

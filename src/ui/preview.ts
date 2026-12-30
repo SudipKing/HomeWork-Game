@@ -1,6 +1,7 @@
 import type { Boss, Course, CourseDraft, DraftTask, Floor, Material, Question, Room } from '../contract/course'
 import type { Engine } from '../contract/engine'
 import type { UiActions } from '../contract/ui'
+import { Planner } from '../state/planner'
 import { Store } from '../state/store'
 import { planFloors } from './draft'
 import { today } from './dates'
@@ -26,16 +27,16 @@ const sampleDraft = (): CourseDraft => ({
   tasks: [
     draftTask(1, 1, -9, 'Read chapter 1: Thinking recursively', 'reading', 75, 'Pages 3 to 41. Skip the section on tail calls.\n\nBring one question to class.'),
     draftTask(2, 1, -2, 'Homework 1', 'homework', 180, '<img src=x onerror=alert(1)> Write the towers of Hanoi solver and hand in a short report on its running time.'),
-    draftTask(3, 2, 0, 'Quiz 1', 'quiz', 25),
+    { ...draftTask(3, 2, 0, 'Quiz 1', 'quiz', 25), doubt: 'The schedule says Tuesday, but this date is another day.' },
     draftTask(4, 2, 1, 'Lab: build a linked list', 'lab', 110),
     draftTask(5, 3, 3, 'Homework 2', 'homework', 240, 'Implement a binary search tree with insert, remove and an in-order walk.'),
     draftTask(6, 3, 5, 'Discussion post on balanced trees and when they are worth the extra effort in practice', 'discussion', 30),
     draftTask(7, 4, 12, 'Read chapter 6', 'reading', 60),
     draftTask(8, 6, 26, 'Term project proposal', 'project', 90),
-    draftTask(9, 8, null, 'Sorting worksheet', 'study', 45),
+    { ...draftTask(9, 8, null, 'Sorting worksheet', 'study', 45), doubt: 'No due date was found near it.' },
   ],
   exams: [
-    { id: 'e1', title: 'Midterm', kind: 'midterm', week: 5, date: inDays(17) },
+    { id: 'e1', title: 'Midterm', kind: 'midterm', week: 5, date: inDays(17), doubt: 'Two dates were listed: this one and a week later.' },
     { id: 'e2', title: 'Final exam', kind: 'final', week: 10, date: inDays(54) },
   ],
   warnings: ['No time estimates were in the syllabus, so these are guesses.', 'The sorting worksheet has no due date.'],
@@ -89,6 +90,7 @@ const engine: Engine = {
 }
 
 const store = new Store()
+const planner = new Planner(store)
 const calls: string[] = []
 const log = (name: string) => (...args: unknown[]): void => { calls.push(`${name} ${args.map((arg) => JSON.stringify(arg)).join(' ')}`.trim()) }
 
@@ -96,7 +98,10 @@ const actions: UiActions = {
   begin: log('begin'),
   move: log('move'),
   interact: log('interact'),
-  travel: log('travel'),
+  travel: (place) => {
+    log('travel')(place)
+    setTimeout(() => ui.showPlace(place), 300)
+  },
   setTheme: log('setTheme'),
   setInputEnabled: log('setInputEnabled'),
   playBuild: async (courseId) => {
@@ -112,8 +117,8 @@ scene.textContent = `
   [data-theme=light] #world { background: radial-gradient(circle at 72% 24%, #fff6d8 0 4%, transparent 4.4%), radial-gradient(ellipse 70% 40% at 30% 108%, #7fae6a 99%, transparent), radial-gradient(ellipse 80% 46% at 85% 112%, #a5c67c 99%, transparent), linear-gradient(#8cc9dd, #f7ecd0 80%); }`
 document.head.append(scene)
 
-const ui = createUi(document.querySelector<HTMLElement>('#ui')!, store, engine, actions)
+const ui = createUi(document.querySelector<HTMLElement>('#ui')!, store, planner, engine, actions)
 
-const preview = { ui, store, engine, calls, settings, sampleDraft }
+const preview = { ui, store, planner, engine, calls, settings, sampleDraft }
 export type Preview = typeof preview
 Object.assign(window, { preview })

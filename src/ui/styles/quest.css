@@ -1,5 +1,7 @@
-.panel.quest-log {
-  width: min(100%, 700px);
+.quest-log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
 }
 
 .log-summary {

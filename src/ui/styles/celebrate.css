@@ -1,12 +1,12 @@
+.toasts:empty {
+  display: none;
+}
+
 .toasts {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--safe-bottom) + 8px);
   display: grid;
   justify-items: center;
   gap: 8px;
   width: min(92vw, 460px);
-  translate: -50% 0;
 }
 
 .toast {
@@ -32,11 +32,8 @@
   animation: panel-out 0.2s ease-in both;
 }
 
-[data-input='touch'] .toasts {
-  bottom: calc(var(--safe-bottom) + 144px);
-}
-
 .banner-spot {
+  z-index: 1;
   position: absolute;
   top: 17vh;
   left: 50%;

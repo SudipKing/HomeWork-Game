@@ -30,6 +30,21 @@ export function formatDate(date: IsoDate | null): string {
   return value ? dayFormat.format(new Date(value[0], value[1] - 1, value[2])) : 'No date'
 }
 
+const weekdayFormat = new Intl.DateTimeFormat('en', { weekday: 'long' })
+
+/** "today", "Friday" when it is within six days, otherwise "Fri, Jan 30". */
+export function dayName(date: IsoDate, from: IsoDate, alwaysWeekday = false): string {
+  const value = parts(date)
+  const days = daysBetween(from, date)
+  if (!value || days === null) return date
+  const weekday = weekdayFormat.format(new Date(value[0], value[1] - 1, value[2]))
+  if (alwaysWeekday) return weekday
+  if (days === 0) return 'today'
+  if (days === 1) return 'tomorrow'
+  if (days === -1) return 'yesterday'
+  return Math.abs(days) < 7 ? weekday : formatDate(date)
+}
+
 export function relativeDay(date: IsoDate | null, from: IsoDate): string {
   const days = date ? daysBetween(from, date) : null
   if (days === null) return ''

@@ -1,6 +1,8 @@
 import type { InteractTarget, Place } from '../contract/world'
-import { PLOT_COUNT, rooms } from '../state/store'
+import { rooms } from '../state/store'
+import { chaserChip } from './chaser-chip'
 import { h, plural } from './dom'
+import { findItem } from './agenda'
 import { houseGauge } from './house-gauge'
 import { coin, icon } from './icons'
 import { createJoystick } from './joystick'
@@ -12,8 +14,10 @@ const HINT_MS = 9000
 
 export class Hud {
   readonly element: HTMLElement
+  /** Bottom centre. Everything there stacks, so nothing can overlap. */
+  readonly dock: HTMLElement
   private readonly placeName = h('strong', { class: 'place-name' })
-  private readonly placeNote = h('span', { class: 'place-note' })
+  private readonly placeNote = h('span', { class: 'sr-only' })
   private readonly scoreText = h('span', { class: 'score-text' })
   private readonly gauge = houseGauge()
   private readonly score: HTMLElement
@@ -43,22 +47,24 @@ export class Hud {
       h('span', { class: 'hint-keys' }, h('kbd', {}, 'W'), h('kbd', {}, 'A'), h('kbd', {}, 'S'), h('kbd', {}, 'D'), ' walk'),
       h('span', { class: 'hint-keys' }, 'Drag to look'),
       h('span', { class: 'hint-keys' }, h('kbd', {}, 'E'), ' use'),
-      h('span', { class: 'hint-keys' }, h('kbd', {}, 'L'), ' quest log'),
+      h('span', { class: 'hint-keys' }, h('kbd', {}, 'T'), ' today'),
       h('span', { class: 'hint-touch' }, 'Stick to walk, drag anywhere else to look.'),
     )
+    this.dock = h('div', { class: 'dock' }, this.prompt, this.hint)
     this.element = h(
       'div',
       { class: 'hud', hidden: true },
-      h('div', { class: 'hud-place pill' }, h('div', { class: 'place', 'aria-live': 'polite' }, this.placeName, this.placeNote), this.score),
+      h('div', { class: 'hud-left' },
+        h('div', { class: 'hud-place pill' }, h('div', { class: 'place', 'aria-live': 'polite' }, this.placeName, this.placeNote), this.score),
+        chaserChip(shell)),
       h(
         'div',
         { class: 'hud-tools' },
         this.coinPill,
-        h('button', { class: 'icon-btn log-btn', type: 'button', 'aria-label': 'Open quest log', on: { click: () => shell.openQuestLog() } }, icon('scroll'), h('span', {}, 'Quest log')),
+        h('button', { class: 'icon-btn log-btn', type: 'button', 'aria-label': 'Open today\'s plan', on: { click: () => shell.openPlan('today') } }, icon('calendar'), h('span', {}, 'Today')),
         themeButton(shell.actions.setTheme),
       ),
-      this.prompt,
-      this.hint,
+      this.dock,
       this.stick.element,
     )
     shell.store.subscribe((change) => {
@@ -71,7 +77,14 @@ export class Hud {
 
   show(): void {
     this.element.hidden = false
-    setTimeout(() => this.hint.classList.add('is-faded'), HINT_MS)
+    setTimeout(() => {
+      this.hint.classList.add('is-faded')
+      setTimeout(() => { this.hint.hidden = true }, 800)
+    }, HINT_MS)
+  }
+
+  dropHint(): void {
+    this.hint.hidden = true
   }
 
   hideWorldControls(): void {
@@ -105,7 +118,7 @@ export class Hud {
     this.score.hidden = !course
     if (!course || this.place.kind === 'outside') {
       this.placeName.textContent = 'The ruins'
-      this.placeNote.textContent = store.courses.length === 0 ? 'Pick one to build on' : `${store.courses.length} of ${PLOT_COUNT} houses built`
+      this.placeNote.textContent = `${plural(store.courses.length, 'house')} built`
       return
     }
     const place = this.place
@@ -139,6 +152,7 @@ export class Hud {
         const boss = store.findBoss(target.bossId)?.boss
         return `${store.isBeaten(target.bossId) ? 'Practise against' : 'Fight'} ${boss?.name ?? 'the monster'}`
       }
+      case 'chaser': return `Face ${findItem(store, target.itemId)?.title ?? 'the monster'}`
       case 'stairs': {
         const floor = store.courses.flatMap((course) => course.floors).find((candidate) => candidate.id === target.floorId)
         return floor ? `Take the stairs to ${floor.name}` : 'Take the stairs'

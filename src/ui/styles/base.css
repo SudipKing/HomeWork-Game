@@ -127,7 +127,7 @@ body {
   overflow: hidden;
 }
 
-#ui :is(button, input, select, textarea, summary, .panel, .stick, .toast) {
+#ui :is(button, input, select, textarea, summary, .panel, .stick) {
   pointer-events: auto;
 }
 

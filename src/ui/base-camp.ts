@@ -30,9 +30,9 @@ export function baseCamp(shell: Shell, message: string): HTMLElement {
       { class: 'camp-copy' },
       logo(),
       h('p', { class: 'note', role: 'alert' }, icon('alert'), h('span', {}, message)),
-      h('p', { class: 'title-line' }, 'You can still plan from here. Add a class, tick off its tasks and fight the exams from the quest log.'),
+      h('p', { class: 'title-line' }, 'You can still plan from here. Add a class, tick off its tasks and fight the exams from the plan.'),
       list,
-      h('div', { class: 'camp-actions' }, add, h('button', { class: 'btn btn-quiet btn-big', type: 'button', on: { click: () => shell.openQuestLog() } }, icon('scroll'), h('span', {}, 'Quest log'))),
+      h('div', { class: 'camp-actions' }, add, h('button', { class: 'btn btn-quiet btn-big', type: 'button', on: { click: () => shell.openPlan('today') } }, icon('calendar'), h('span', {}, 'Open the plan'))),
     ),
   )
 }

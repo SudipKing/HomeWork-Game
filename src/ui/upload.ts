@@ -33,7 +33,7 @@ const materialsOf = (session: UploadSession): Material[] => session.entries.flat
 const sameList = (a: Material[], b: Material[]): boolean => a.length === b.length && a.every((item, index) => item === b[index])
 
 /** Sessions outlive the panel, so closing it by accident never throws away corrections. */
-export function createUploads(shell: Shell): Uploads {
+export function createUploads(shell: Shell, onFirstBuild: () => void): Uploads {
   const sessions = new Map<number, UploadSession>()
   return {
     open(plot) {
@@ -43,12 +43,12 @@ export function createUploads(shell: Shell): Uploads {
         session = { plot, className: '', entries: [], step: 'files', draft: null, draftedFrom: [] }
         sessions.set(plot, session)
       }
-      openPanel(shell, session, () => sessions.delete(plot))
+      openPanel(shell, session, () => sessions.delete(plot), onFirstBuild)
     },
   }
 }
 
-function openPanel(shell: Shell, session: UploadSession, onBuilt: () => void): void {
+function openPanel(shell: Shell, session: UploadSession, onBuilt: () => void, onFirstBuild: () => void): void {
   let built = false
   const dialog = shell.dialogs.open({
     title: 'Build a class',
@@ -80,7 +80,13 @@ function openPanel(shell: Shell, session: UploadSession, onBuilt: () => void): v
     if (!session.draft) return
     const draft = { ...session.draft, code: session.draft.code.trim(), title: session.draft.title.trim() }
     const course = shell.engine.buildCourse(draft, materialsOf(session), session.plot)
-    shell.store.addCourse(course)
+    try {
+      shell.store.addCourse(course)
+    } catch (error) {
+      // The store adds first and tells its listeners after, so a failing listener still leaves a real house.
+      if (!shell.store.course(course.id)) throw error
+      console.error(error)
+    }
     built = true
     onBuilt()
     dialog.close()
@@ -89,7 +95,8 @@ function openPanel(shell: Shell, session: UploadSession, onBuilt: () => void): v
     } catch (error) {
       console.error(error)
     }
-    shell.celebrations.toast(shell.hasWorld() ? `${course.code} is standing. Walk in to start week 1.` : `${course.code} is ready. Its tasks are in the quest log.`, 'house')
+    shell.celebrations.toast(shell.hasWorld() ? `${course.code} is standing. Walk in to start week 1.` : `${course.code} is ready. Its tasks are in the plan.`, 'house')
+    if (shell.store.courses.length === 1) onFirstBuild()
   }
 
   show()

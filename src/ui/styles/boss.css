@@ -17,7 +17,7 @@
   grid-template-columns: 136px minmax(0, 1fr);
   gap: 8px;
   padding: 0 28px 0 20px;
-  min-height: 78px;
+  min-height: 84px;
 }
 
 .monster-frame {
@@ -116,6 +116,10 @@
   gap: 16px;
 }
 
+.fight-open {
+  color: var(--muted);
+}
+
 .fight-stage.is-entering {
   animation: stage-in 0.45s var(--springy);
 }
@@ -208,7 +212,7 @@
   color: var(--text);
   background: var(--good-fill);
   box-shadow: 0 5px 0 var(--good-text);
-  animation: pill-gulp 0.6s;
+  animation: choice-gulp 0.6s;
 }
 
 .choice.is-wrong {
@@ -236,6 +240,12 @@
 
 .reply .btn {
   flex: none;
+}
+
+@keyframes choice-gulp {
+  30% { scale: 1.015 0.9; }
+  55% { scale: 0.99 1.07; }
+  78% { scale: 1.004 0.98; }
 }
 
 .reply-text {
@@ -437,13 +447,67 @@ button.study-link:active {
   75% { transform: scale(1.2, 0.75); }
 }
 
+@media (min-width: 900px) {
+  .dialog-layer.boss-fight-layer {
+    place-items: center end;
+    padding-top: calc(var(--safe-top) + 62px);
+    background: linear-gradient(to right, transparent 35%, var(--scrim));
+  }
+
+  .panel.boss-fight {
+    width: clamp(440px, 40vw, 560px);
+    max-height: 100%;
+  }
+
+  .boss-fight .choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fight-bars {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+  }
+
+  .boss-fight .reply {
+    display: grid;
+    gap: 14px;
+    justify-items: start;
+  }
+}
+
+@media (min-width: 900px) and (max-height: 720px) {
+  .dialog-layer.boss-fight-layer {
+    padding-block: 12px 18px;
+  }
+
+  #ui:has(.boss-fight) .hud-tools {
+    visibility: hidden;
+  }
+}
+
+@media (max-height: 720px), (max-width: 560px) {
+  .choice:disabled:not(.is-right, .is-wrong) {
+    display: none;
+  }
+
+  .choice {
+    min-height: 48px;
+    padding-block: 7px;
+  }
+
+  .choices {
+    gap: 10px;
+  }
+}
+
 @media (max-width: 560px) {
   .dialog-layer.boss-fight-layer {
     place-items: end stretch;
   }
 
   .panel.boss-fight {
-    max-height: 82dvh;
+    max-height: 76dvh;
   }
 
   .boss-fight .dialog-head {

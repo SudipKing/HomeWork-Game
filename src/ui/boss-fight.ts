@@ -1,4 +1,6 @@
 import type { Question } from '../contract/course'
+import type { Place } from '../contract/world'
+import { advice } from './advice'
 import { findRoomPlace } from './agenda'
 import { createBattle, missedQuestions, scoreBattle, weeksToStudy, type Battle, type BattleScore } from './battle'
 import { coinsText } from './celebrate'
@@ -8,13 +10,14 @@ import { icon } from './icons'
 import { createMonster } from './monster'
 import { createSpring, reducedMotion, replay } from './motion'
 import type { Shell } from './shell'
+import { createWorkLog } from './work-log'
 
 /** Unfinished attempts, so stepping back from a fight and returning does not lose it. */
 const unfinished = new WeakMap<Shell, Map<string, Battle>>()
 
 const newSeed = (): number => Math.floor(Math.random() * 2 ** 31)
 
-export function openBossFight(shell: Shell, bossId: string): void {
+export function openBossFight(shell: Shell, bossId: string, startNow = false): void {
   const { store, dialogs, actions, engine, celebrations } = shell
   const found = store.findBoss(bossId)
   if (!found) return
@@ -22,13 +25,23 @@ export function openBossFight(shell: Shell, bossId: string): void {
   const saved = unfinished.get(shell) ?? new Map<string, Battle>()
   unfinished.set(shell, saved)
 
-  const dialog = dialogs.open({ title: boss.name, className: 'boss-fight', onClosed: () => settle() })
+  const dialog = dialogs.open({ title: boss.name, className: 'boss-fight', onClosed: () => { settle(); stop() } })
   const monster = createMonster(boss.exam.kind)
   const health = h('div', { class: 'health-bar' }, h('i', { class: 'health-lag' }), h('i', { class: 'health-fill' }))
   const meter = h('div', { class: 'health', role: 'meter', 'aria-label': `${boss.name} health`, 'aria-valuemin': 0 }, health)
   const hearts = h('div', { class: 'hearts', role: 'img' })
   const jolt = createSpring(0, (value) => { meter.style.transform = `translateX(${value.toFixed(2)}px) rotate(${(value / 9).toFixed(2)}deg)` }, 620, 11)
   const stage = h('div', { class: 'fight-stage' })
+  const why = h('p', { class: 'note' })
+  const work = createWorkLog(shell, bossId)
+  const describe = (): void => {
+    const item = store.planItems().find((candidate) => candidate.id === bossId)
+    const plan = shell.planner.plan.items.get(bossId)
+    why.replaceChildren(icon('clock'), h('span', {}, item && plan ? `Study time: ${advice(item, plan, shell.planner.plan.today)}` : 'Study time'))
+    work.refresh()
+  }
+  const stop = shell.planner.subscribe(describe)
+  describe()
   dialog.panel.querySelector('.dialog-head')!.after(
     h('div', { class: 'fight-top' }, h('div', { class: 'monster-frame' }, monster.element), h('div', { class: 'fight-bars' }, meter, hearts)),
   )
@@ -63,6 +76,16 @@ export function openBossFight(shell: Shell, bossId: string): void {
     )
   }
 
+  /** The monster only shows on its own floor, so the fight goes there before it starts. */
+  const begin = (): void => {
+    const floor = course.floors.find((candidate) => candidate.kind === 'exam' && candidate.boss.id === bossId)
+    const place: Place | null = floor ? { kind: 'floor', courseId: course.id, floorId: floor.id } : null
+    if (place && shell.hasWorld() && !shell.isAt(place)) return shell.travel(place, () => openBossFight(shell, bossId, true))
+    const resumed = saved.get(bossId)
+    if (resumed) ask(resumed)
+    else void load()
+  }
+
   const intro = (): void => {
     showScore(null)
     const open = course.floors
@@ -72,15 +95,17 @@ export function openBossFight(shell: Shell, bossId: string): void {
       .filter((task) => !store.isDone(task.id)).length
     const beaten = store.isBeaten(bossId)
     const date = boss.exam.date
-    const start = h('button', { class: 'btn btn-primary', type: 'button', on: { click: () => void load() } }, beaten ? 'Practise again' : 'Start the fight')
+    const start = h('button', { class: 'btn btn-primary', type: 'button', on: { click: begin } }, saved.has(bossId) ? 'Continue the fight' : beaten ? 'Practise again' : 'Start the fight')
     showStage(
       'intro',
       h('p', { class: 'fight-exam' }, `${course.code}, ${boss.exam.title}${date ? `. ${formatDate(date)}, ${relativeDay(date, today())}` : ''}`),
       h('p', { class: 'fight-lead' }, beaten
         ? 'You already beat this one. Fight it again for practice, nothing is at stake.'
         : `It guards ${weekRange(boss.weeks)}. Answer 7 of its 10 questions to win ${coinsText(boss.coins)}. Losing costs nothing.`),
-      open > 0 && !beaten && h('p', { class: 'note' }, icon('alert'), h('span', {}, `${plural(open, 'task')} still open in those weeks. You can fight anyway.`)),
       h('div', { class: 'dialog-actions' }, start),
+      !beaten && why,
+      !beaten && work.element,
+      open > 0 && !beaten && h('p', { class: 'fight-open' }, `${plural(open, 'task')} still open in those weeks. You can fight anyway.`),
     )
   }
 
@@ -164,7 +189,7 @@ export function openBossFight(shell: Shell, bossId: string): void {
       next,
     )
     next.focus({ preventScroll: true })
-    next.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
+    reply.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
   }
 
   const end = (battle: Battle, score: BattleScore): void => {
@@ -229,8 +254,7 @@ export function openBossFight(shell: Shell, bossId: string): void {
     stage.querySelectorAll<HTMLButtonElement>('.choice')[Number(event.key) - 1]?.click()
   })
 
-  const resumed = saved.get(bossId)
-  if (resumed) ask(resumed)
+  if (startNow) begin()
   else intro()
 }
 

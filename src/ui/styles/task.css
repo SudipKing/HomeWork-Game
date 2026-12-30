@@ -1,5 +1,16 @@
+.task-card .dialog-actions,
+.study-time .study-time-foot {
+  position: sticky;
+  bottom: -28px;
+  z-index: 1;
+  margin: 0 -28px -28px;
+  padding: 12px 28px 28px;
+  background: linear-gradient(transparent, var(--panel) 14px);
+  border-radius: 0 0 28px 34px / 0 0 34px 28px;
+}
+
 .panel.task-card {
-  width: min(100%, 480px);
+  width: min(100%, 500px);
   transform-origin: 50% 0;
   animation: hang 0.95s both;
 }
@@ -79,6 +90,10 @@
   background: var(--bad-fill);
 }
 
+.task-why {
+  font-weight: 600;
+}
+
 .task-details {
   max-height: 32vh;
   padding-top: 16px;
@@ -99,7 +114,7 @@
 
 .stamp {
   position: absolute;
-  top: 92px;
+  top: 84px;
   right: 26px;
   display: none;
   padding: 4px 16px 6px;
@@ -136,6 +151,13 @@
 @media (max-width: 560px) {
   .task-card .dialog-head {
     padding-top: 24px;
+  }
+
+  .task-card .dialog-actions,
+  .study-time .study-time-foot {
+    bottom: -20px;
+    margin: 0 -20px -20px;
+    padding: 12px 20px 22px;
   }
 
   .task-card .dialog-actions .btn-primary {
