@@ -1,0 +1,22 @@
+import type { InteractTarget, Place, Theme } from './world'
+
+export interface UiActions {
+  begin(): void
+  move(x: number, y: number): void
+  interact(): void
+  travel(place: Place): void
+  setTheme(theme: Theme): void
+  setInputEnabled(enabled: boolean): void
+  playBuild(courseId: string): Promise<void>
+  playBoss(bossId: string, action: 'hit' | 'attack' | 'defeated' | 'victorious'): void
+}
+
+export interface Ui {
+  showTarget(target: InteractTarget | null): void
+  showPlace(place: Place): void
+  openUpload(plot: number): void
+  openTask(taskId: string): void
+  openBoss(bossId: string): void
+  /** Shown when WebGL is unavailable or the world fails to load. */
+  showFatal(message: string): void
+}

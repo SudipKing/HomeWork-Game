@@ -1,0 +1,44 @@
+import { expect, test } from 'vitest'
+import type { Course, Task } from '../contract/course'
+import { Store } from './store'
+
+const task = (id: string): Task => ({
+  id, title: id, kind: 'homework', week: 1, due: null, minutes: 60, details: '', coins: 10,
+})
+
+const course = (): Course => ({
+  id: 'c', plot: 0, code: 'CSS 342', title: '', materials: [],
+  floors: [
+    { id: 'f1', kind: 'weeks', name: 'Weeks', rooms: [{ id: 'r1', week: 1, topic: '', startDate: null, tasks: [task('a'), task('b')] }] },
+    { id: 'f2', kind: 'exam', name: 'Final', boss: { id: 'boss', name: 'B', weeks: [1], coins: 100, exam: { id: 'e', title: 'Final', kind: 'final', week: 1, date: null } } },
+  ],
+})
+
+test('gold needs every task and every boss', () => {
+  const store = new Store()
+  const seen: string[] = []
+  store.subscribe((change) => seen.push(change.kind))
+  store.addCourse(course())
+  store.setDone('a', true)
+  store.setDone('b', true)
+  expect(store.coins).toBe(45)
+  expect(store.score(store.courses[0])).toBe(66)
+  store.defeatBoss('boss')
+  expect(store.score(store.courses[0])).toBe(100)
+  expect(seen).toEqual(['course-added', 'task-toggled', 'task-toggled', 'room-cleared', 'boss-defeated', 'course-gold'])
+})
+
+test('undoing a task takes back its coins and the room bonus', () => {
+  const store = new Store()
+  store.addCourse(course())
+  store.setDone('a', true)
+  store.setDone('b', true)
+  store.setDone('b', false)
+  expect(store.coins).toBe(10)
+})
+
+test('a plot holds one house', () => {
+  const store = new Store()
+  store.addCourse(course())
+  expect(() => store.addCourse({ ...course(), id: 'd' })).toThrow()
+})
