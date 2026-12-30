@@ -2,7 +2,7 @@ import type { IsoDate } from '../../contract/course'
 import { daysBetween, findDates, type DateHit } from './dates'
 import { splitCells, squash, WEEKDAY } from './lines'
 
-export type Column = 'week' | 'date' | 'dueDate' | 'topic' | 'reading' | 'work' | 'due' | 'exam' | 'notes' | 'any'
+export type Column = 'week' | 'date' | 'dueDate' | 'topic' | 'reading' | 'work' | 'due' | 'exam' | 'release' | 'notes' | 'any'
 export type Section = 'schedule' | 'admin' | 'other'
 
 /** One piece of a schedule: a table cell or part of a line, with the week and date it sits under. */
@@ -12,6 +12,10 @@ export interface Fragment {
   week: number | null
   weekEnd: number | null
   rowDate: DateHit | null
+  /** The date from the row's own "Due" column. */
+  dueDate: DateHit | null
+  /** A table row with neither a week nor a date beside it, which often means the table was read badly. */
+  isOrphan: boolean
   /** True when the row describes one class day, so its date can be a due date. */
   isDay: boolean
   section: Section
@@ -41,14 +45,18 @@ export const ADMIN_TEXT =
 const HEADERS: [Column, RegExp][] = [
   ['week', /^(?:weeks?|wks?|week ?(?:#|no\.?|number|of))$/i],
   ['dueDate', /^(?:due dates?|dates? due|due on)$/i],
+  ['release', /^(?:assigned|released?|out|opens?|available|posted|date (?:assigned|out)|release date)$/i],
   ['due', /\bdue\b|deadline|deliverables?/i],
-  ['date', /^(?:dates?|days?|when|class date|meeting|dates? .{0,12})$/i],
+  ['date', /^(?:(?:meeting|class|lecture) )?(?:dates?|days?)$|^(?:when|class date|meeting|dates? .{0,12})$/i],
   ['reading', /\breadings?\b|^(?:chapters?|textbook|text|read)$|preparation|before class/i],
-  ['work', /assignments?|homework|\bhw\b|\blabs?\b|quiz|\bwork\b|activit|tasks?|to ?do|problem sets?/i],
+  ['work', /assignments?|homework|\bhw\b|quiz|\bwork\b|activit|tasks?|to ?do|problem sets?/i],
   ['exam', /^(?:exams?|tests?|assessments?)$/i],
   ['topic', /topics?|subjects?|lectures?|content|theme|concepts?|unit|module|material|description|title|agenda/i],
-  ['notes', /notes?|comments?|remarks?|location|room/i],
+  ['notes', /^labs?$|notes?|comments?|remarks?|location|room/i],
 ]
+
+/** A header whose columns were lost, as in "Week Dates Sections Notes". The rows under it start with bare numbers. */
+const FLAT_HEADER = /^week\s(?:#\s)?(?:meeting |class |weekly )?(?:dates?|days?|topics?|sections?|readings?|lectures?)\b[a-z\s/&]{0,60}$/i
 
 export function readSchedule(lines: string[], anchor: IsoDate): Schedule {
   const rows: Row[] = []
@@ -56,6 +64,9 @@ export function readSchedule(lines: string[], anchor: IsoDate): Schedule {
   let week: number | null = null
   let weekEnd: number | null = null
   let columns: Column[] | null = null
+  let isInTable = false
+  let tableWeek: number | null = null
+  let flatWeek: number | null = null
 
   for (const line of lines) {
     if (line.trim() === '') continue
@@ -66,6 +77,7 @@ export function readSchedule(lines: string[], anchor: IsoDate): Schedule {
       columns = header
       section = 'schedule'
       week = weekEnd = null
+      isInTable = true
       continue
     }
     if (cells.length === 1) {
@@ -74,9 +86,18 @@ export function readSchedule(lines: string[], anchor: IsoDate): Schedule {
         section = heading
         week = weekEnd = null
         columns = null
+        isInTable = false
         continue
       }
     }
+
+    if (cells.length === 1 && FLAT_HEADER.test(cells[0])) {
+      flatWeek = 1
+      section = 'schedule'
+      week = weekEnd = null
+      continue
+    }
+    if (flatWeek !== null && cells.length === 1 && new RegExp(`^${flatWeek}\\s\\S`).test(cells[0])) cells = [`Week ${flatWeek++}: ${cells[0].slice(cells[0].indexOf(' ') + 1)}`]
 
     const roles = columns && cells.length > 1 && cells.length <= columns.length + 1 ? columns : null
     const label = readWeekLabel(cells, roles)
@@ -86,9 +107,29 @@ export function readSchedule(lines: string[], anchor: IsoDate): Schedule {
       section = 'schedule'
       cells = label.cells
     }
-    const date = readRowDate(cells, roles, anchor)
-    if (date) cells = date.cells
-    rows.push({ cells, roles, week, weekEnd, hasLabel: label !== null, date: date?.hit ?? null, dateKind: date?.kind ?? 'unknown', section, isTable: cells.length > 1 })
+    const due = roles ? readDueCell(cells, roles, anchor) : null
+    if (due) cells = due.cells
+    const lead = readRowDate(cells, roles, anchor)
+    if (lead) cells = lead.cells
+    const date = lead ?? (due && { ...due, kind: 'due' as const })
+    const isTable = cells.length > 1
+    if (!isTable && isInTable && !label) {
+      // Text after a table belongs to the page, not to the table's last week.
+      tableWeek = week
+      week = weekEnd = null
+      section = 'other'
+    } else if (isTable && roles) {
+      section = 'schedule'
+      if (week === null && !label) week = tableWeek
+    }
+    if (label) tableWeek = null
+    if (isTable) isInTable = label !== null || date !== null || (isInTable && roles !== null)
+    if (!isTable && isInTable && !label && !date) {
+      rows.push({ cells, roles: null, week: null, weekEnd: null, hasLabel: false, date: null, due: null, dateKind: 'unknown', section: 'other', isTable })
+      continue
+    }
+    if (!isTable) isInTable = false
+    rows.push({ cells, roles, week, weekEnd, hasLabel: label !== null, date: date?.hit ?? null, due: due?.hit ?? null, dateKind: date?.kind ?? 'unknown', section, isTable })
   }
   return assemble(rows)
 }
@@ -103,6 +144,7 @@ interface Row {
   weekEnd: number | null
   hasLabel: boolean
   date: DateHit | null
+  due: DateHit | null
   dateKind: DateKind
   section: Section
   isTable: boolean
@@ -131,7 +173,9 @@ function assemble(rows: Row[]): Schedule {
     if (row.date || row.hasLabel || row.week !== previous?.week || row.section !== previous.section) latest = row
     previous = row
     const dateRow: Row = row.isTable ? row : (latest ?? row)
-    const rowDate = dateRow.date
+    // A full sentence after a dated line is about the course, not about that day.
+    const isRemark = dateRow !== row && /\b(?:is|are|was|were|will)\b/i.test(row.cells[0])
+    const rowDate = isRemark ? null : dateRow.date
     const isDay = rowDate !== null && rowDate.start === rowDate.end && dateRow.dateKind !== 'week' && (isDaily || row.week === null || dateRow.dateKind === 'due')
     row.cells.forEach((cell, index) => {
       const column = row.roles?.[index] ?? 'any'
@@ -142,6 +186,8 @@ function assemble(rows: Row[]): Schedule {
           week: row.week,
           weekEnd: row.weekEnd,
           rowDate,
+          dueDate: row.due,
+          isOrphan: row.isTable && row.roles !== null && !row.hasLabel && row.date === null,
           isDay,
           section: row.section,
           isWeekTitle: row.hasLabel && !row.isTable,
@@ -185,20 +231,48 @@ function readWeekLabel(cells: string[], roles: Column[] | null): { week: number;
   return null
 }
 
-const LEAD_IN = new RegExp(`^(?:[(\\[\\s,:/&.-]|week of|starts|begins|beginning|${WEEKDAY})*$`, 'i')
+const LEAD_IN = new RegExp(`^(?:[(\\[\\s,:/&.-]|week of|w\\/c|wc|week (?:commencing|beginning|starting)|(?:tth|tu|th|[mtwrf])(?=[\\s/])|starts|begins|beginning|${WEEKDAY})*$`, 'i')
 
 function readRowDate(cells: string[], roles: Column[] | null, anchor: IsoDate): { hit: DateHit; kind: DateKind; cells: string[] } | null {
-  for (let index = 0; index < Math.min(cells.length, 3); index++) {
-    if (roles && !['week', 'date', 'dueDate', 'any'].includes(roles[index] ?? 'any')) continue
+  for (let index = 0; index < Math.min(cells.length, roles ? cells.length : 3); index++) {
+    if (roles && !['week', 'date', 'any'].includes(roles[index] ?? 'any')) continue
     const cell = cells[index]
     const hit = findDates(cell, anchor)[0]
     if (!hit || !LEAD_IN.test(cell.slice(0, hit.index))) continue
-    const rest = cell.slice(hit.index + hit.length).replace(/^[\s)\]:.,-]+/, '')
-    const isWeek = roles?.[index] === 'week' || /week of/i.test(cell.slice(0, hit.index))
-    const kind = roles?.[index] === 'dueDate' ? 'due' : isWeek ? 'week' : 'unknown'
+    if (!roles && /^\s(?:is|are|was|will|marks)\b/i.test(cell.slice(hit.index + hit.length))) continue
+    const { rest, last } = dropMeetings(cell.slice(hit.index + hit.length), anchor)
+    if (last && last > hit.end) hit.end = last
+    const isWeek = roles?.[index] === 'week' || /week|w\/?c/i.test(cell.slice(0, hit.index))
+    const kind = isWeek ? 'week' : 'unknown'
     return { hit, kind, cells: cells.map((value, position) => (position === index ? squash(rest) : value)) }
   }
   return null
+}
+
+/** Drops the second class day in "02/16 & 02/18 (offline study)", and the note about it. */
+function dropMeetings(text: string, anchor: IsoDate): { rest: string; last: IsoDate | null } {
+  let rest = text
+  let last: IsoDate | null = null
+  for (let count = 0; count < 4; count++) {
+    const joiner = /^\s?(?:&|,|\/|and)\s?/i.exec(rest)
+    const next = joiner && findDates(rest, anchor)[0]
+    if (!next || !LEAD_IN.test(rest.slice(joiner[0].length, next.index))) break
+    rest = rest.slice(next.index + next.length)
+    last = next.end
+    if (/^\s?\([^()]{0,60}\)\s?$/.test(rest)) rest = ''
+  }
+  return { rest: rest.replace(/^[\s)\]:.,-]+/, ''), last }
+}
+
+const ONLY_TIME = /^(?:[\s,.()@|]|at|by|before|class|noon|midnight|in|due|est|pst|\d{1,2}(?!\d)(?::\d\d)?\s?(?:[ap]\.?m\.?)?)*$/i
+
+/** Reads a due column cell that holds nothing but a date. */
+function readDueCell(cells: string[], roles: Column[], anchor: IsoDate): { hit: DateHit; cells: string[] } | null {
+  const index = roles.findIndex((role) => role === 'dueDate' || role === 'due')
+  const cell = cells[index]
+  const hit = cell ? findDates(cell, anchor)[0] : undefined
+  if (!hit || !LEAD_IN.test(cell.slice(0, hit.index)) || !ONLY_TIME.test(cell.slice(hit.index + hit.length))) return null
+  return { hit, cells: cells.map((value, position) => (position === index ? '' : value)) }
 }
 
 const WORK_START = /^(?:read|hw|homework|assignment|quiz|lab|midterm|final|project|exam|pset|problem set|discussion)\b/i
@@ -207,10 +281,13 @@ const HAS_WORK = /\b(?:hw|homework|assignment|quiz|lab|midterm|final|project|exa
 /** Ends of sentences, but not the dot in "Ch. 3" or "pp. 4". */
 const SENTENCE_END = /(?<=[A-Za-z0-9)"])(?<!\b(?:[Cc]hs?|pp?|[Ss]ec|vs|Prof|Dr|Mr|Ms|Mrs|No|[Vv]ol|[Ff]ig|St|[A-Za-z]))\.\s+(?=["(]?[A-Z])/
 /** "Linked lists, read chapter 2" holds two things. "HW1, Lab 1 due Friday" stays whole because it shares a date. */
+/** One sentence often names both exams, each with its own date. */
+const BEFORE_CHAPTER = /(?<!\b(?:read|reading:?|and|to|from|of|in|see))\s+(?=Chapter\s\d{1,2}\s?[-:])/i
+const BEFORE_EXAM = /,?\s+and\s+(?=(?:the |a )?(?:final exam|final (?:is|will|on)|second midterm|midterm)\b)/i
 const BEFORE_READING = /,\s+(?:and\s+)?(?=(?:read|reading:?|chapters?|ch\.)\s(?!quiz))/i
 
 function splitFragments(cell: string): string[] {
-  const pieces = cell.split(/\s?[;\u2022]\s?/).flatMap((piece) => piece.split(SENTENCE_END)).flatMap((piece) => piece.split(BEFORE_READING))
+  const pieces = cell.split(/\s?[;\u2022]\s?/).flatMap((piece) => piece.split(SENTENCE_END)).flatMap((piece) => piece.split(BEFORE_READING)).flatMap((piece) => piece.split(BEFORE_EXAM)).flatMap((piece) => piece.split(BEFORE_CHAPTER))
   return pieces.flatMap((piece) => {
     const at = piece.indexOf(' - ')
     if (at > 0 && WORK_START.test(piece.slice(at + 3)) && !HAS_WORK.test(piece.slice(0, at)))

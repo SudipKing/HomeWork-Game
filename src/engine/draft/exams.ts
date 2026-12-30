@@ -14,10 +14,12 @@ export interface ExamMention {
   isPlaced: boolean
   /** The fragment with the exam removed, which may still hold a task. */
   rest: string
+  doubt: string | null
 }
 
 const MIDTERM = /\b(?:mid-?terms?|prelims?)\b(?:\s(?:exam(?:ination)?s?|tests?))?(?:\s?#?\s?(\d|i{1,3})\b(?![/%-]|\s?(?:points|pts)))?/i
 const FINAL = /\bfinals?\s(?:exam(?:ination)?|test)s?\b|^finals?$|^finals?(?=\s?[:(-])|\bcomprehensive\sfinal\b|\bfinal\b(?=\s(?:is|will be|on|at)\b)/i
+const PLAIN = /^(?:the |written )?exam(?:ination)?\b(?=\s?[(:-]|$)/i
 const NUMBERED = /\b(?:exam|unit test|test)\s?#?\s?(\d|i{1,3})\b(?![/%-])/i
 const ORDINAL_EXAM = /\b(first|second|third)\s(?:mid-?term|exam)\b(?:\sexam)?/i
 const NOT_EXAM =
@@ -34,28 +36,32 @@ export function findExam(fragment: Fragment, anchor: IsoDate): ExamMention | nul
   const ordinal = ORDINAL_EXAM.exec(text)
   const midterm = MIDTERM.exec(text)
   const numbered = NUMBERED.exec(text)
-  const match = final ?? ordinal ?? midterm ?? numbered
+  const plain = PLAIN.exec(text)
+  const match = final ?? ordinal ?? midterm ?? numbered ?? plain
   if (!match) return null
   if (/^\s(?:project|paper|report|presentation|essay|draft|grade)/i.test(text.slice(match.index + match[0].length))) return null
 
-  const number = final ? null : ordinal ? ORDINALS.indexOf(ordinal[1].toLowerCase()) + 1 : readNumber(match[1])
+  const isPlain = match === plain
+  if (isPlain && fragment.week === null && findDates(text, anchor).length === 0 && !/%|\bperiod\b/i.test(text)) return null
+  const number = final || isPlain ? null : ordinal ? ORDINALS.indexOf(ordinal[1].toLowerCase()) + 1 : readNumber(match[1])
   const own = findDates(text, anchor)
   const hit = own.find((date) => date.index > match.index) ?? own[0]
   const inlineWeek = WEEK_INLINE.exec(text)
   const week = inlineWeek ? Number(inlineWeek[1]) : fragment.week
   const date = hit?.start ?? (fragment.isDay ? (fragment.rowDate?.start ?? null) : null)
   const isScore = /\d\s?(?:%|points|pts)/i.test(text)
-  if (fragment.section === 'admin' && isSentence(text) && !hit && !inlineWeek) return null
+  if (fragment.section === 'admin' && isSentence(text) && !isPlain && !hit && !inlineWeek) return null
 
   return {
-    kind: final ? 'final' : 'midterm',
+    kind: final || (isPlain && fragment.week === null) ? 'final' : 'midterm',
     number,
-    title: final ? 'Final Exam' : numbered && !midterm && !ordinal ? `Exam ${number}` : number ? `Midterm ${number}` : 'Midterm',
+    title: final ? 'Final Exam' : isPlain ? 'Exam' : numbered && !midterm && !ordinal ? `Exam ${number}` : number ? `Midterm ${number}` : 'Midterm',
     date,
     week,
     weekday: date ? null : (EXAM_DAY.exec(text)?.[1] ?? null),
     isPlaced: date !== null || (week !== null && !isScore),
     rest: removeExam(text, match, hit),
+    doubt: hit?.mismatch ?? null,
   }
 }
 

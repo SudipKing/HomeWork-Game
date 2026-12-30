@@ -6,6 +6,8 @@ export interface DateHit {
   end: IsoDate
   index: number
   length: number
+  /** Set when the text names a weekday that this date does not fall on. */
+  mismatch: string | null
 }
 
 interface RawDate {
@@ -31,6 +33,9 @@ const MONTH_DAY = new RegExp(`\\b${MONTH}\\s{0,3}${DAY}(?!\\d|:\\d)${YEAR}(?:${T
 const DAY_MONTH = new RegExp(`\\b${DAY}\\s{1,3}(?:of\\s)?${MONTH}(?![a-z])${YEAR}`, 'gi')
 const NUMERIC =
   /(?<![\d/.$])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?(?![\d/%])(?:\s{0,3}(?:-|to|through)\s{0,3}(\d{1,2})\/(\d{1,2})(?:\/(?:\d{4}|\d{2}))?(?![\d/%]))?/g
+const NAMED_DAY = /\b(mon|tue|wed|thu|fri|sat|sun)(?:day|s|sday|nesday|rs|rsday|r|urday)?\.?,?\s{0,3}(?:the\s)?\(?$/i
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const JOINS_RANGE = /^\s{0,3}(?:-|to|until|through)\s{0,3}$/i
 const NOT_A_DATE_AFTER = /^\s{0,2}(?:points?|pts|pages?|credits?|of\b|hours?|cup|inch)/i
 
 export function toIso(year: number, month: number, day: number): IsoDate | null {
@@ -82,13 +87,29 @@ export function findDates(text: string, anchor: IsoDate): DateHit[] {
     if (!start) continue
     const end = nearestYear(raw.endMonth, raw.endDay, start)
     const isRange = end !== null && end > start && daysBetween(start, end) < 200
-    hits.push({ start, end: isRange ? end : start, index: raw.index, length: raw.length })
+    const previous = hits.at(-1)
+    const between = previous ? text.slice(previous.index + previous.length, raw.index) : ''
+    if (previous && previous.start === previous.end && JOINS_RANGE.test(between) && start > previous.start) {
+      previous.end = start
+      previous.length = raw.index + raw.length - previous.index
+      continue
+    }
+    hits.push({ start, end: isRange ? end : start, index: raw.index, length: raw.length, mismatch: findMismatch(text.slice(Math.max(0, raw.index - 20), raw.index), start) })
   }
   return hits
 }
 
+function findMismatch(before: string, date: IsoDate): string | null {
+  const named = NAMED_DAY.exec(before)?.[1].toLowerCase()
+  const actual = DAY_NAMES[new Date(Date.parse(date)).getUTCDay()]
+  if (!named || actual.toLowerCase().startsWith(named)) return null
+  const said = DAY_NAMES.find((day) => day.toLowerCase().startsWith(named))
+  return `The file says ${said}, but ${prettyDate(date)} is a ${actual}.`
+}
+
 export function findRawDates(text: string): RawDate[] {
   const hits: RawDate[] = []
+  if (!/\d/.test(text)) return hits
   const add = (hit: RawDate) => {
     if (hit.month < 1 || hit.month > 12 || hit.day < 1 || hit.day > 31) return
     const overlaps = hits.some((other) => hit.index < other.index + other.length && other.index < hit.index + hit.length)

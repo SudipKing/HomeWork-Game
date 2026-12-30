@@ -26,7 +26,8 @@ export async function readFiles(
     try {
       materials.push(await readFile(file, nextId()))
     } catch (error) {
-      const reason = error instanceof ReadError ? error.message : 'Something went wrong while reading this file.'
+      if (!(error instanceof ReadError)) console.error(error)
+      const reason = error instanceof ReadError ? error.message : 'The file reader had a problem on our side, so this file may be fine. Reload the page and try again.'
       failures.push({ fileName: file.name, reason })
     }
   }

@@ -14,12 +14,12 @@ const exams = (course: CourseDraft) => course.exams.map((exam) => `${exam.week} 
 describe('syllabus formats', () => {
   test('table with date ranges', () => {
     const course = draft(fixtures.TABLE)
-    expect(course).toMatchObject({ code: 'CSS 342', title: 'Data Structures, Algorithms, and Discrete Mathematics I', startDate: '2026-09-30', weekCount: 10 })
+    expect(course).toMatchObject({ code: 'CSS 342', title: 'Data Structures, Algorithms, and Discrete Mathematics I', startDate: '2026-09-30', weekCount: 11 })
     expect(summary(course)).toEqual([
       '2 Homework 1 2026-10-09', '3 Lab 1 -', '4 Homework 2 2026-10-23', '6 Homework 3 2026-11-06', '6 Quiz 1 -',
       '8 Homework 4 2026-11-20', '9 Project proposal 2026-11-25', '10 Homework 5 2026-12-04',
     ])
-    expect(exams(course)).toEqual(['5 midterm Midterm 2026-10-30', '10 final Final Exam 2026-12-14'])
+    expect(exams(course)).toEqual(['5 midterm Midterm 2026-10-30', '11 final Final Exam 2026-12-14'])
     expect(course.weekTopics).toMatchObject({ 2: 'Recursion', 7: 'Queues', 10: 'Trees' })
     expect(course.warnings).toEqual([])
     expect(course.tasks.find((task) => task.title.includes('pp. 45-72'))?.minutes).toBe(70)
@@ -110,12 +110,12 @@ describe('several items on one week line', () => {
 
   test('the full sample lists every item once with its own date', () => {
     const course = draft(fixtures.WEEK_LINES)
-    expect(course).toMatchObject({ code: 'CSS 342', startDate: '2027-01-04', weekCount: 9 })
+    expect(course).toMatchObject({ code: 'CSS 342', startDate: '2027-01-04', weekCount: 10 })
     expect(real(course).map((task) => `${task.week} ${task.title} ${task.due ?? '-'}`)).toEqual([
       '1 Read chapter 1 -', '2 Homework 1 2027-01-15', '2 Read chapter 2 -', '3 Quiz 1 2027-01-20', '4 Homework 2 2027-01-29',
       '6 Read chapter 6 -', '7 Homework 3 2027-02-19', '9 Project 2027-03-05',
     ])
-    expect(exams(course)).toEqual(['5 midterm Midterm 2027-02-04', '9 final Final Exam 2027-03-11'])
+    expect(exams(course)).toEqual(['5 midterm Midterm 2027-02-04', '10 final Final Exam 2027-03-11'])
     expect(course.weekTopics).toEqual({ 1: 'Recursion', 2: 'Linked lists', 3: 'Trees', 4: 'Heaps', 6: 'Hashing', 7: 'Graphs', 8: 'Sorting', 9: 'Dynamic programming' })
   })
 

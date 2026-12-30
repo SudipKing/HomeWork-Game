@@ -18,6 +18,8 @@ export function findRole(material: Material, lines: string[]): MaterialRole {
   if (/\b(?:syllabus|course schedule|weekly schedule|course calendar)\b/i.test(top)) return 'schedule'
   const datedTasks = filled.filter((line) => line.length < 300 && TASK_WORD.test(line) && findRawDates(line).length > 0)
   if (datedTasks.length >= 3) return 'schedule'
+  const hasPlanHeader = filled.some((line) => /^\s*\|?\s*(?:week|date|module)s?\s?(?:\||\s(?:dates?|topics?|lectures?)\b)/i.test(line) && line.length < 200)
+  if (hasPlanHeader && filled.filter((line) => line.length < 300 && findRawDates(line).length > 0).length >= 3) return 'schedule'
   const all = filled.slice(0, 2000).join('\n')
   const datedLines = filled.slice(0, 2000).filter((line) => findRawDates(line).length > 0)
   if (datedLines.length >= 2 && /office hours/i.test(all) && /\bgrad(?:ing|es?)\b/i.test(all)) return 'schedule'

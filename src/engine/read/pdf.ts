@@ -2,6 +2,8 @@ import { layoutPage, type TextPiece } from './pdf-layout'
 import { findRules } from './pdf-rules'
 import { ReadError } from './read-error'
 
+/** Names pdf.js gives to errors that are the file's fault, not ours. */
+const DAMAGED = new Set(['InvalidPDFException', 'FormatError', 'XRefParseException', 'XRefEntryException', 'UnknownErrorException'])
 const MAX_PAGES = 800
 /** Reading borders means processing the drawings too, which is too slow for a whole textbook. */
 const MAX_BORDERED_PAGES = 60
@@ -38,7 +40,8 @@ export async function readPdf(data: ArrayBuffer): Promise<string> {
     if (error instanceof Error && error.name === 'PasswordException')
       throw new ReadError('This PDF is locked with a password. Save an unlocked copy and try again.')
     if (error instanceof ReadError) throw error
-    throw new ReadError('This PDF looks damaged and could not be opened.')
+    if (error instanceof Error && DAMAGED.has(error.name)) throw new ReadError('This PDF looks damaged and could not be opened.')
+    throw error
   } finally {
     await task.destroy()
   }

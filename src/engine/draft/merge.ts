@@ -1,5 +1,5 @@
 import type { DraftExam, DraftTask, IsoDate } from '../../contract/course'
-import { daysBetween } from './dates'
+import { daysBetween, prettyDate } from './dates'
 import type { ExamMention } from './exams'
 import type { TaskMention } from './tasks'
 
@@ -34,14 +34,17 @@ function looseKey(mention: TaskMention): string {
 
 function combine(first: MergedTask, second: TaskMention): MergedTask {
   const [best, other] = !first.due && second.due ? [second, first] : [first, second]
+  const isConflict = first.due !== null && second.due !== null && first.due !== second.due
   const title = other.title.length > best.title.length && other.title.length <= 70 ? other.title : best.title
   return {
     ...best,
     title,
+    doubt: best.doubt ?? other.doubt,
     week: best.week ?? other.week,
     weekday: best.weekday ?? other.weekday,
     details: best.details.includes(other.details) || best.details.length + other.details.length > 600 ? best.details : `${best.details}\n${other.details}`,
-    hasTwoDates: first.hasTwoDates || (first.due !== null && second.due !== null && first.due !== second.due),
+    ...(isConflict && { doubt: `Your files give both ${prettyDate(first.due!)} and ${prettyDate(second.due!)} as the due date.` }),
+    hasTwoDates: isConflict || first.hasTwoDates,
   }
 }
 
@@ -56,9 +59,15 @@ export function mergeExams(mentions: ExamMention[]): ExamMention[] {
       same.week ??= mention.week
       same.date ??= mention.date
       same.weekday ??= mention.weekday
+      same.doubt ??= mention.doubt ?? findConflict(same, mention)
     }
   }
   return merged
+}
+
+function findConflict(kept: ExamMention, other: ExamMention): string | null {
+  if (!kept.date || !other.date || kept.date === other.date) return null
+  return `Your files give both ${prettyDate(kept.date)} and ${prettyDate(other.date)} for this exam.`
 }
 
 function isSameExam(a: ExamMention, b: ExamMention): boolean {

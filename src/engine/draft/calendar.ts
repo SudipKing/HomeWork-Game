@@ -46,8 +46,22 @@ function iso(year: number, month: number, day: number): IsoDate {
   return toIso(year, month, day) ?? `${year}-01-01`
 }
 
+/** Far more than any syllabus, but short enough that a pasted book stays quick. */
+const MAX_LINES = 3000
+const END_BEFORE = /\b(?:last\s(?:day\sof\s)?(?:class(?:es)?|lecture|instruction|teaching)|(?:classes|instruction|quarter|semester|term|teaching)\sends?)\b[^.\d]{0,30}$/i
+
+/** The last day of classes, only when the text says so. */
+export function findStatedEnd(lines: string[], anchor: IsoDate): IsoDate | null {
+  for (const line of lines.slice(0, MAX_LINES))
+    for (const hit of findDates(line, anchor)) {
+      if (END_BEFORE.test(line.slice(Math.max(0, hit.index - 80), hit.index))) return hit.start
+      if (daysBetween(hit.start, hit.end) >= 40) return hit.end
+    }
+  return null
+}
+
 export function findStatedStart(lines: string[], anchor: IsoDate): IsoDate | null {
-  for (const line of lines)
+  for (const line of lines.slice(0, MAX_LINES))
     for (const hit of findDates(line, anchor)) {
       if (START_BEFORE.test(line.slice(Math.max(0, hit.index - 80), hit.index))) return hit.start
       if (daysBetween(hit.start, hit.end) >= 40) return hit.start

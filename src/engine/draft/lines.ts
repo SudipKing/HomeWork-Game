@@ -46,3 +46,26 @@ export function shorten(text: string, limit: number): string {
 export function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
+
+export function listWords(words: string[], limit = 3): string {
+  if (words.length > limit) return `${words.slice(0, limit).join(', ')} and ${words.length - limit} more`
+  return words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : (words[0] ?? '')
+}
+
+const DATE_ONLY_LINE = /^(due|deadline|submit by)\b[\s:]{0,3}(.{4,60})$/i
+const TASK_TITLE = /\b(?:homework|hw|assignment|quiz|project|lab|essay|paper|exam|midterm|response|reflection|discussion|presentation|problem set)\b/i
+
+/** Course sites export a title on one line and "Due Apr 2 at 11:59pm | 10 pts" on the next, so put them back together. */
+export function joinDueLines(lines: string[], hasDate: (text: string) => boolean): string[] {
+  const output: string[] = []
+  for (const line of lines) {
+    const title = output.at(-1)?.trim() ?? ''
+    const text = line.split('|')[0].trim()
+    const due = DATE_ONLY_LINE.exec(text)?.[2]
+    const when = due ?? (/\d\s?[ap]m\b/i.test(text) && text.length < 40 && /^[a-z]{3,9}\.?\s\d/i.test(text) ? text : null)
+    const isTitle = title !== '' && title.length < 90 && TASK_TITLE.test(title) && !title.includes('|') && !/[.:]$/.test(title) && !hasDate(title)
+    if (when && isTitle && hasDate(when)) output[output.length - 1] = `${title} due ${when}`
+    else output.push(line)
+  }
+  return output
+}

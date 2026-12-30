@@ -34,6 +34,7 @@ export function readGrids(
       else cells.set(cell, [...(cells.get(cell) ?? []), piece])
     }
     rest = outside
+    returnClipped(cells, grid, pieces)
     const rows = grid.ys.slice(0, -1).map((_, row) => grid.xs.slice(0, -1).map((__, column) => joinCell(cells.get(`${row}:${column}`) ?? [])))
     tables.push({ top: grid.ys[0], rows: rows.filter((row) => row.some((text) => text !== '')) })
   }
@@ -49,6 +50,27 @@ function findGrids(rules: Rule[]): Grid[] {
     const ys = cluster(horizontal.map((rule) => rule.y1)).reverse()
     return xs.length >= 3 && ys.length >= 3 ? [{ xs, ys, horizontal, vertical }] : []
   })
+}
+
+/**
+ * Word hides cell lines that do not fit a fixed row height, but the text stays in the file just below the row.
+ * It is drawn before the next row begins, which shows where it belongs.
+ */
+function returnClipped(cells: Map<string, TextPiece[]>, grid: Grid, pieces: TextPiece[]): void {
+  const order = new Map(pieces.map((piece, index) => [piece, index]))
+  const at = (piece: TextPiece) => order.get(piece) ?? Infinity
+  for (let row = 1; row < grid.ys.length - 1; row++) {
+    const start = Math.min(...(cells.get(`${row}:0`) ?? []).map(at))
+    if (!Number.isFinite(start)) continue
+    for (let column = 1; column < grid.xs.length - 1; column++) {
+      const cell = cells.get(`${row}:${column}`) ?? []
+      const above = cells.get(`${row - 1}:${column}`)
+      const early = cell.filter((piece) => at(piece) < start)
+      if (!above || early.length === 0 || early.length === cell.length || !above.some((piece) => at(piece) < start)) continue
+      above.push(...early)
+      cells.set(`${row}:${column}`, cell.filter((piece) => !early.includes(piece)))
+    }
+  }
 }
 
 /** pdf.js joins neighbouring cells into one piece when the gap is small, so cut it at the border it crosses. */

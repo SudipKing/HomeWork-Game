@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test, vi } from 'vitest'
 import { createEngine } from '../engine'
 import { makeDocx, makePdf, paragraph, table, type PdfText } from '../testing/files'
+import { usePdfWorker } from '../testing/pdf-worker'
 
 // Mammoth's Node build takes "buffer" where its browser build takes "arrayBuffer".
 vi.mock('mammoth', async (load) => {
@@ -10,10 +11,7 @@ vi.mock('mammoth', async (load) => {
   return { default: { ...mammoth, convertToHtml } }
 })
 
-beforeAll(async () => {
-  // There is no Web Worker in Node, so hand pdf.js its worker code directly.
-  Object.assign(globalThis, { pdfjsWorker: await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs' as string) })
-})
+beforeAll(usePdfWorker)
 
 const ROWS: [number, string[]][] = [
   [700, ['Week', 'Dates', 'Topic', 'Assignments']],
@@ -76,6 +74,70 @@ describe('PDF files', () => {
       { x: 74, y: 647, text: '2' }, { x: 102, y: 647, text: 'Jan 11-15' }, { x: 152, y: 647, text: 'Trees' },
     ]
     expect((await readOne('a.pdf', makePdf([page], { borders }))).split('\n')).toEqual(['Week | Dates | Topic', '1 | Jan 4 to Jan 8 | Recursion and the call stack', '2 | Jan 11-15 | Trees'])
+  })
+
+  test('reads a borderless table whose wrapped cells are centered', async () => {
+    const page: PdfText[] = [
+      { x: 60, y: 700, text: 'Week' }, { x: 110, y: 700, text: 'Dates' }, { x: 190, y: 700, text: 'Topic' }, { x: 400, y: 700, text: 'Due' },
+      { x: 190, y: 682, text: 'Cells and how they' }, { x: 60, y: 676, text: '1' }, { x: 110, y: 676, text: 'Jan 4-8' }, { x: 190, y: 670, text: 'store energy' },
+      { x: 400, y: 652, text: 'HW1 due' }, { x: 60, y: 646, text: '2' }, { x: 110, y: 646, text: 'Jan 11-15' }, { x: 190, y: 646, text: 'Tissues' }, { x: 400, y: 640, text: 'Jan 15' },
+      { x: 60, y: 622, text: '3' }, { x: 110, y: 622, text: 'Jan 18-22' }, { x: 190, y: 622, text: 'Organs' },
+      { x: 60, y: 580, text: 'Read the class site every day for changes to this plan, since dates can move around.' },
+    ]
+    expect((await readOne('open.pdf', makePdf([page]))).split('\n')).toEqual([
+      'Week | Dates | Topic | Due', '1 | Jan 4-8 | Cells and how they store energy |', '2 | Jan 11-15 | Tissues | HW1 due Jan 15', '3 | Jan 18-22 | Organs |',
+      'Read the class site every day for changes to this plan, since dates can move around.',
+    ])
+  })
+
+  test('a Word schedule with paired dates, a clipped line and text after the table', async () => {
+    const rows = [
+      ['Week', 'Meeting Days', 'Weekly Topics'], ['1', '01/05 & 01/07', 'Overview; Units and error'], ['2', '01/12 & 01/14', 'Chapter 1 - Forces in fluids'],
+      ['3', '01/19 & 01/21 (online)', 'Pressure lab methods'], ['4', '01/26 & 01/28', 'Chapter 3 - Pumps; Valves'], ['5', '02/02 & 02/04', 'Midterm review; Midterm on Thursday, 02/04'], ['6', '02/11', 'Final Exam HALL 12'],
+    ]
+    const xs = [70, 110, 250, 540]
+    const top = 700
+    const cells = rows.flatMap((row, index) => [
+      ...row.map((text, column) => ({ x: xs[column] + 4, y: top - index * 24 - 16, text })),
+      // Word leaves this second line in the file although the fixed row height hides it.
+      ...(row[0] === '3' ? [{ x: xs[2] + 4, y: top - index * 24 - 29, text: 'Chapter 2 - Flow in pipes' }] : []),
+    ])
+    const bottom = top - rows.length * 24
+    const borders = [...xs.map((x) => [x, bottom, x, top]), ...Array.from({ length: rows.length + 1 }, (_, index) => [xs[0], top - index * 24, xs[3], top - index * 24])] as [number, number, number, number][]
+    const page: PdfText[] = [
+      { x: 70, y: 770, text: 'BIOE 310: Fluid Systems' }, { x: 70, y: 755, text: 'Winter 2027' }, { x: 70, y: 740, text: 'You are graded on homework, one midterm, one final exam and one course project (in group).' },
+      { x: 70, y: 725, text: 'Homework 30%, midterm 30%, final exam 30%. All work is posted on Canvas.' },
+      ...cells,
+      { x: 70, y: bottom - 30, text: 'SCHEDULE UPDATES' }, { x: 70, y: bottom - 44, text: 'Dates in this plan can move. Updates will be announced in' }, { x: 70, y: bottom - 58, text: 'lecture and posted online.' },
+      { x: 70, y: bottom - 72, text: 'Jan. 10 is the last day to leave the course without' }, { x: 70, y: bottom - 86, text: 'paying a fee. More details can be found here' },
+    ]
+    const engine = createEngine()
+    const { materials } = await engine.readFiles([file('plan.pdf', makePdf([page], { borders }))])
+    const draft = await engine.draftCourse(materials)
+    expect(draft).toMatchObject({ code: 'BIOE 310', startDate: '2027-01-05', weekCount: 6 })
+    expect(draft.weekTopics).toEqual({
+      1: 'Overview; Units and error', 2: 'Chapter 1 - Forces in fluids', 3: 'Pressure lab methods; Chapter 2 - Flow in pipes', 4: 'Chapter 3 - Pumps; Valves', 5: 'Midterm review',
+    })
+    expect(draft.tasks.map((task) => `${task.week} ${task.title}`)).toEqual([
+      '1 Suggested: review Overview; Units and error', '2 Suggested: read Chapter 1 - Forces in fluids', '3 Suggested: read Chapter 2 - Flow in pipes', '4 Suggested: read Chapter 3 - Pumps', '5 Suggested: Midterm review',
+    ])
+    expect(draft.exams).toMatchObject([{ kind: 'midterm', week: 5, date: '2027-02-04' }, { kind: 'final', week: 6, date: '2027-02-11' }])
+    expect(draft.warnings).toEqual(['Homework (30%) and a course project are mentioned without due dates. Check Canvas and add them.'])
+  })
+
+  test('a problem in the reader itself is not blamed on the file', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.resetModules()
+    vi.doMock('./pdf', () => ({ readPdf: () => Promise.reject(new Error('Setting up fake worker failed')) }))
+    try {
+      const { readFiles } = await import('./read-files')
+      const { failures } = await readFiles([file('good.pdf', makePdf([TABLE_PAGE]))], () => 'id')
+      expect(failures[0].reason).toMatch(/may be fine/)
+      expect(log).toHaveBeenCalled()
+    } finally {
+      vi.doUnmock('./pdf')
+      log.mockRestore()
+    }
   })
 
   test('reads every page', async () => {

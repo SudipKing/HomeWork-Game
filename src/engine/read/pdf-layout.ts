@@ -1,4 +1,5 @@
 import { readGrids } from './pdf-grid'
+import { readOpenTable } from './pdf-open-table'
 import type { Rule } from './pdf-rules'
 
 export interface TextPiece {
@@ -41,7 +42,23 @@ function layoutText(pieces: TextPiece[]): string[] {
   const starts = new Map<number, number>()
   for (const piece of pieces) starts.set(Math.round(piece.x), (starts.get(Math.round(piece.x)) ?? 0) + 1)
   const isColumn = (piece: TextPiece) => (starts.get(Math.round(piece.x)) ?? 0) >= 4
-  return joinTableRows(groupLines(pieces).map((line) => toLine(line, isColumn)))
+  const lines = groupLines(pieces)
+  const output: string[] = []
+  let plain: TextPiece[][] = []
+  const flush = () => {
+    output.push(...joinTableRows(plain.map((line) => toLine(line, isColumn))))
+    plain = []
+  }
+  for (let at = 0; at < lines.length; ) {
+    const table = readOpenTable(lines.slice(at), (line) => toLine(line, isColumn).segments.length)
+    if (table) {
+      flush()
+      output.push(...table.rows.map((row) => row.map(joinCell).join(CELL).trimEnd()))
+      at += table.length
+    } else plain.push(lines[at++])
+  }
+  flush()
+  return output
 }
 
 function joinCell(pieces: TextPiece[]): string {
