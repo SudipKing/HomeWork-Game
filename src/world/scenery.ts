@@ -19,7 +19,7 @@ import {
 } from 'three'
 import type { Lamp } from './environment'
 import { bevelBox, Kit, matrixOf } from './kit'
-import { groundHeight, type Obstacle, PATH_END, PATH_START, pathX, type Plot } from './layout'
+import { groundHeight, lampSpots, type Obstacle, PATH_END, PATH_START, pathX, type Plot } from './layout'
 import type { Look } from './look'
 import { clamp, lerp, noise, Random, smoothstep, TAU } from './math'
 import { TEAL, WOOD, WOOD_DARK } from './palette'
@@ -31,7 +31,7 @@ export interface Scenery {
   lamps: Lamp[]
   obstacles: Obstacle[]
   /** Drops instance counts on weak devices. */
-  thin(): void
+  thin(on: boolean): void
   update(night: number, hill: Color, viewer: number): void
 }
 
@@ -46,6 +46,7 @@ export function createScenery(look: Look, plots: readonly Plot[]): Scenery {
   root.add(terrain(look, height, plots))
   root.add(paving(look, height, plots))
   const grass = tufts(look, height, plots)
+  const full = grass.map((mesh) => mesh.count)
   root.add(...grass)
   root.add(...forest(look, height, plots, clear, obstacles))
   root.add(lampPosts(look, height, plots, lamps, obstacles))
@@ -65,9 +66,9 @@ export function createScenery(look: Look, plots: readonly Plot[]): Scenery {
     root,
     lamps,
     obstacles,
-    thin() {
-      for (const mesh of grass) mesh.count = Math.floor(mesh.count * 0.45)
-      mist.group.visible = false
+    thin(on) {
+      grass.forEach((mesh, i) => (mesh.count = on ? Math.floor(full[i]! * 0.45) : full[i]!))
+      mist.group.visible = !on
     },
     update(night, hill, viewer) {
       for (const mesh of grass) mesh.visible = Math.abs(mesh.boundingSphere!.center.z - viewer) < GRASS_REACH
@@ -148,8 +149,8 @@ function instanced(geometry: BufferGeometry, material: Material, items: { matrix
   return mesh
 }
 
-const CHUNK = 26
-const GRASS_REACH = 78
+const CHUNK = 18
+const GRASS_REACH = 62
 
 /** Splits instances along the path so whole stretches behind the camera are skipped. */
 function chunked(geometry: BufferGeometry, material: Material, items: { matrix: Matrix4; color: Color }[], shadow: boolean): InstancedMesh[] {
@@ -319,13 +320,7 @@ function lampPosts(look: Look, height: Height, plots: readonly Plot[], lamps: La
     lamps.push({ x: x + reach * 0.78, y: y + 2.5, z, color: new Color('#ffa64d'), power: 26 })
     obstacles.push({ kind: 'round', x, z, r: 0.25 })
   }
-  for (const [i, plot] of plots.entries()) {
-    const side = i % 2 === 0 ? -1 : 1
-    const z = plot.z + 9.2
-    add(pathX(z) + side * 2.9, z, side * 0.03)
-    add(pathX(plot.z) - side * 2.9, plot.z - 0.5, -side * 0.03)
-  }
-  add(pathX(PATH_END + 9) - 2.9, PATH_END + 9, 0.03)
+  for (const { x, z } of lampSpots(plots)) add(x, z, Math.sign(x - pathX(z)) * 0.03)
   const glassMesh = glass.mesh(look.glow(LAMP_GLASS))
   glassMesh.castShadow = false
   group.add(posts.mesh(look.solid), glassMesh)

@@ -6,6 +6,7 @@ import {
   type Material,
   Mesh,
   MeshBasicMaterial,
+  MeshLambertMaterial,
   MeshStandardMaterial,
   type Object3D,
   Points,
@@ -41,11 +42,11 @@ export class Look {
   readonly windowMap = this.keep(windowTexture(true))
   private readonly dayWindowMap = this.keep(windowTexture(false))
 
-  readonly solid = this.keep(this.surface())
+  readonly solid = this.keep(this.matte())
   /** No edge light: at grazing angles it would wash out a whole field. */
-  readonly ground = this.keep(this.surface('ground'))
-  readonly swaying = this.keep(this.surface('wind'))
-  readonly blades = this.keep(this.surface('grass'))
+  readonly ground = this.keep(this.matte('ground'))
+  readonly swaying = this.keep(this.matte('wind'))
+  readonly blades = this.keep(this.matte('grass'))
   readonly view = this.keep(new MeshBasicMaterial({ map: this.windowMap, fog: false }))
   readonly shaft = this.keep(
     new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.1, blending: AdditiveBlending, depthWrite: false, side: 2, vertexColors: true, fog: false }),
@@ -55,6 +56,13 @@ export class Look {
     this.blades.side = 2
   }
 
+  /** Vertex-coloured surface without highlights. Covers most of the screen, so it is the cheap one. */
+  matte(variant: Exclude<Variant, 'gold'> = 'plain'): MeshLambertMaterial {
+    const material = new MeshLambertMaterial({ vertexColors: true })
+    this.addRim(material, variant)
+    return material
+  }
+
   /** Vertex-coloured surface with a soft edge light that ties objects to the sky. */
   surface(variant: Variant = 'plain', gold: IUniform<number> = { value: 0 }): MeshStandardMaterial {
     const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 })
@@ -62,8 +70,8 @@ export class Look {
     return material
   }
 
-  addRim(material: MeshStandardMaterial, variant: Variant = 'plain', gold: IUniform<number> = { value: 0 }): void {
-    material.customProgramCacheKey = () => `look-${variant}`
+  addRim(material: MeshStandardMaterial | MeshLambertMaterial, variant: Variant = 'plain', gold: IUniform<number> = { value: 0 }): void {
+    material.customProgramCacheKey = () => `look-${material.type}-${variant}`
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uRim = this.rim
       shader.uniforms.uTime = this.time

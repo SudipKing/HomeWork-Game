@@ -267,24 +267,24 @@ function drawHouseSign(code: string, title: string, score: number): (context: Co
     context.lineWidth = 10
     context.strokeRect(14, 14, width - 28, height - 28)
     context.fillStyle = '#2b2340'
-    textBlock(context, code, { x: 36, y: 26, width: width - 72, height: 112, align: 'center' }, 104, 44)
-    context.fillStyle = '#6a5570'
-    textBlock(context, title, { x: 36, y: 136, width: width - 72, height: 46, align: 'center', weight: 700 }, 36, 26)
+    textBlock(context, code, { x: 34, y: 26, width: width - 68, height: 124, align: 'center' }, 118, 48)
+    context.fillStyle = '#4a3a5c'
+    textBlock(context, title, { x: 34, y: 150, width: width - 68, height: 106, align: 'center', weight: 700, spacing: 1.04 }, 58, 38)
     context.fillStyle = 'rgba(43,35,64,0.2)'
     context.beginPath()
-    context.roundRect(44, 194, width - 88, 26, 13)
+    context.roundRect(44, 268, width - 88, 24, 12)
     context.fill()
     if (score > 0) {
       context.fillStyle = gold ? '#fff3c4' : '#2ba387'
       context.beginPath()
-      context.roundRect(44, 194, Math.max(26, ((width - 88) * score) / 100), 26, 13)
+      context.roundRect(44, 268, Math.max(24, ((width - 88) * score) / 100), 24, 12)
       context.fill()
     }
   }
 }
 
 export function houseSignTexture(code: string, title: string, score: number): CanvasTexture {
-  return canvasTexture(512, 240, drawHouseSign(code, title, score))
+  return canvasTexture(640, 320, drawHouseSign(code, title, score))
 }
 
 export function updateHouseSign(texture: CanvasTexture, code: string, title: string, score: number): void {
@@ -384,3 +384,33 @@ export function runeTexture(): CanvasTexture {
   })
 }
 
+
+const TAG = { width: 512, height: 150 }
+
+function drawTag(title: string, color: string): (context: Context, width: number, height: number) => void {
+  return (context, width, height) => {
+    context.clearRect(0, 0, width, height)
+    context.fillStyle = PARCHMENT
+    context.beginPath()
+    context.roundRect(8, 8, width - 16, height - 36, 30)
+    context.moveTo(width / 2 - 22, height - 30)
+    context.lineTo(width / 2, height - 4)
+    context.lineTo(width / 2 + 22, height - 30)
+    context.fill()
+    context.strokeStyle = color
+    context.lineWidth = 9
+    context.beginPath()
+    context.roundRect(13, 13, width - 26, height - 46, 26)
+    context.stroke()
+    context.fillStyle = '#2b2340'
+    textBlock(context, title.trim() || 'Untitled', { x: 32, y: 20, width: width - 64, height: height - 60, align: 'center', spacing: 1.04 }, 52, 34)
+  }
+}
+
+export function tagTexture(title: string, color: string): CanvasTexture {
+  return canvasTexture(TAG.width, TAG.height, drawTag(title, color))
+}
+
+export function updateTag(texture: CanvasTexture, title: string, color: string): void {
+  redraw(texture, drawTag(title, color))
+}

@@ -502,12 +502,12 @@ export class House {
 
   private buildSign(): void {
     const kit = new Kit()
-      .box(0.17, 2.5, 0.17, WOOD_DARK, { x: -1.32, y: 1.25 })
-      .box(0.17, 2.5, 0.17, WOOD_DARK, { x: 1.32, y: 1.25 })
-      .box(3, 0.17, 0.26, WOOD_DARK, { y: 2.5 }, 0.04)
-      .box(2.5, 1.2, 0.12, this.palette.accent, { y: 1.72 }, 0.05)
-    const board = new Mesh(new PlaneGeometry(2.36, 1.1), this.look.paper(this.signTexture))
-    board.position.set(0, 1.72, 0.07)
+      .box(0.17, 2.7, 0.17, WOOD_DARK, { x: -1.56, y: 1.35 })
+      .box(0.17, 2.7, 0.17, WOOD_DARK, { x: 1.56, y: 1.35 })
+      .box(3.5, 0.17, 0.26, WOOD_DARK, { y: 2.72 }, 0.04)
+      .box(2.98, 1.54, 0.12, this.palette.accent, { y: 1.78 }, 0.05)
+    const board = new Mesh(new PlaneGeometry(2.84, 1.42), this.look.paper(this.signTexture))
+    board.position.set(0, 1.78, 0.07)
     const stand = new Group()
     stand.position.set(3.2, 0, 4.2)
     stand.rotation.y = -0.2

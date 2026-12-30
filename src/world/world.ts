@@ -1,9 +1,11 @@
 import { type Object3D, Raycaster, Vector2, Vector3 } from 'three'
+import type { Chaser as Threat } from '../contract/plan'
 import type { InteractTarget, Place, Theme, World, WorldEvents } from '../contract/world'
 import type { Change, Store } from '../state/store'
 import { Arena } from './arena'
 import { playBuildSequence } from './build'
 import { CameraRig, type Pose } from './camera'
+import { Chaser } from './chaser'
 import { Curtain } from './curtain'
 import { Effects } from './effects'
 import { Environment } from './environment'
@@ -32,6 +34,8 @@ export interface WorldOptions {
 
 const OUTSIDE: Place = { kind: 'outside' }
 const GOLD_SECONDS = 5.2
+/** Pixels the bar across the top covers, plus a little air. */
+const HUD_HEIGHT = 90
 
 export function createWorld(container: HTMLElement, store: Store, events: WorldEvents, options: WorldOptions = {}): GameWorld {
   return new GameWorld(container, store, events, options)
@@ -49,6 +53,7 @@ export class GameWorld implements World {
   private readonly environment: Environment
   private readonly effects: Effects
   private readonly outdoors: Outdoors
+  private readonly chaser: Chaser
   private readonly view: View
   private readonly input: Input
   private readonly curtain: Curtain
@@ -88,6 +93,8 @@ export class GameWorld implements World {
     this.player = new Player(this.look)
     this.marker = new Marker(this.look)
     this.outdoors = new Outdoors(this.look, store, this.effects, this.environment)
+    this.chaser = new Chaser(this.look, this.effects, this.outdoors.ground, this.reducedMotion)
+    this.outdoors.root.add(this.chaser.root)
     this.stage = this.outdoors
     this.environment.scene.add(this.outdoors.root, this.player.root, this.effects.root, this.marker.root)
     this.view = new View(container, this.environment.scene, this.rig.camera, renderer, (quality, shadow) => this.setQuality(quality, shadow), options.quality)
@@ -120,12 +127,14 @@ export class GameWorld implements World {
     this.player.root.visible = true
     this.rig.film(null, this.reducedMotion ? 0 : 2.4)
     this.player.cheer()
+    this.chaser.arrive(this.player.position)
     this.events.onPlace(this.place)
   }
 
   setInputEnabled(enabled: boolean): void {
     this.input.setEnabled(enabled)
     if (enabled && this.battle) this.endBattle()
+    if (!enabled) this.faceBoss()
   }
 
   setMove(x: number, y: number): void {
@@ -198,7 +207,7 @@ export class GameWorld implements World {
     const arena = this.stage
     if (!(arena instanceof Arena) || this.place.kind !== 'floor' || this.store.findBoss(bossId)?.course.id !== this.place.courseId) return
     if (!arena.usables.some(({ target }) => target.kind === 'boss' && target.bossId === bossId)) return
-    if (!this.battle && !this.input.enabled) this.beginBattle(arena)
+    if (!this.input.enabled) this.beginBattle(arena)
     arena.react(action)
     const { root, height } = arena.monster
     const { x, z } = root.position
@@ -252,6 +261,10 @@ export class GameWorld implements World {
     this.goldDelay = 1.4
   }
 
+  setChaser(chaser: Threat | null): void {
+    this.chaser.set(chaser, this.player.position, this.started && this.stage === this.outdoors)
+  }
+
   dispose(): void {
     this.disposed = true
     cancelAnimationFrame(this.frameId)
@@ -292,11 +305,31 @@ export class GameWorld implements World {
       this.rig.shake(0.55)
       this.player.recoil()
     }
+    this.haunt(dt)
     this.environment.update(dt, this.started || this.stage !== this.outdoors ? this.player.position : this.introFocus(), this.stage.lamps)
     this.effects.update(dt, this.chest.copy(this.player.position).setY(this.player.position.y + 0.9))
     this.marker.update(dt)
     this.watchBattle(dt)
     this.watchGold(dt)
+  }
+
+  /** Moves the deadline that follows the student around outside. */
+  private haunt(dt: number): void {
+    const { chaser, player, outdoors } = this
+    if (this.stage !== outdoors) {
+      if (this.canAct) chaser.chase.idle(dt)
+      return
+    }
+    chaser.hushed = this.staged
+    const event = chaser.update(dt, player.position, this.rig.camera.position, this.canAct && !this.rig.filming, (x, z) => outdoors.groundAt(x, z))
+    if (event === 'missed') this.effects.puff(chaser.chase.x, player.position.y + 0.1, chaser.chase.z, 16, 3)
+    if (event !== 'caught' || !chaser.usable || chaser.usable.target.kind !== 'chaser') return
+    const { x, y, z } = player.position
+    player.recoil()
+    this.effects.puff(x, y + 0.1, z, 16, 3)
+    this.effects.burst(x, y + 1.2, z, 40, 6, AMBER)
+    if (!this.reducedMotion) this.rig.shake(0.4)
+    this.events.onCaught(chaser.usable.target.itemId)
   }
 
   private walk(dt: number): void {
@@ -357,11 +390,18 @@ export class GameWorld implements World {
     return this.started && this.input.enabled && !this.travelling && !this.staged && !this.battle
   }
 
+  /** Doors, ruins and notes come first. The chaser is only offered where nothing else is. */
   private nearest(): Usable | null {
+    const best = this.closest(this.stage.usables)
+    const { usable } = this.chaser
+    return best ?? (this.stage === this.outdoors && usable ? this.closest([usable]) : null)
+  }
+
+  private closest(usables: readonly Usable[]): Usable | null {
     const { position, heading } = this.player
     let best: Usable | null = null
     let bestScore = Infinity
-    for (const usable of this.stage.usables) {
+    for (const usable of usables) {
       const dx = usable.x - position.x
       const dz = usable.z - position.z
       const distance = Math.hypot(dx, dz)
@@ -392,7 +432,8 @@ export class GameWorld implements World {
     this.raycaster.setFromCamera(at, this.rig.camera)
     let best: Usable | null = null
     let nearest = 60
-    for (const usable of this.stage.usables) {
+    const { usable: chaser } = this.chaser
+    for (const usable of chaser && this.stage === this.outdoors ? [...this.stage.usables, chaser] : this.stage.usables) {
       if (!isShown(usable.hit)) continue
       const hit = this.raycaster.intersectObject(usable.hit, true)[0]
       if (!hit || hit.distance >= nearest) continue
@@ -442,7 +483,9 @@ export class GameWorld implements World {
     this.enter(place)
     this.render()
     await this.curtain.open()
-    if (trip === this.trip) this.travelling = false
+    if (trip !== this.trip) return
+    this.travelling = false
+    if (!this.input.enabled) this.faceBoss()
   }
 
   private enter(place: Place): void {
@@ -474,9 +517,11 @@ export class GameWorld implements World {
     const y = this.stage.groundAt(spot.x, spot.z)
     this.player.place(spot.x, y, spot.z, spot.heading)
     this.rig.snap({ x: spot.x, y, z: spot.z }, spot.yaw, this.stage.pitch)
+    if (this.stage === this.outdoors) this.chaser.arrive(this.player.position)
     this.basisYaw = spot.yaw
     this.lastStick.x = this.lastStick.z = 0
     this.environment.setSetting(this.stage.setting)
+    this.rig.setInset(this.stage.setting === 'outside' ? 0 : HUD_HEIGHT)
     this.step(0)
   }
 
@@ -486,16 +531,25 @@ export class GameWorld implements World {
     if (change.kind === 'task-toggled' && !change.done && this.goldWaiting === this.store.findTask(change.taskId)?.course.id) this.goldWaiting = null
   }
 
-  private beginBattle(arena: Arena): void {
+  /** A panel over an exam floor keeps the monster in view, so a quiz always has its opponent. */
+  private faceBoss(): void {
+    if (!(this.stage instanceof Arena) || this.battle || this.travelling || !this.started) return
+    const arena = this.stage
     this.battle = true
     this.battleIdle = 0
+    this.rig.film((out) => arena.battleShot(out, this.rig.camera.aspect), this.reducedMotion ? 0 : 0.9)
+  }
+
+  private beginBattle(arena: Arena): void {
+    this.faceBoss()
+    arena.monster.practise(true)
     const { x, z } = arena.battleSpot
     if (this.player.position.z < z - 0.4 || Math.hypot(this.player.position.x - x, this.player.position.z - z) > 3) this.player.place(x, 0, z, Math.PI)
-    this.rig.film((out) => arena.battleShot(out, this.rig.camera.aspect < 0.85), this.reducedMotion ? 0 : 0.9)
   }
 
   private endBattle(): void {
     this.battle = false
+    if (this.stage instanceof Arena) this.stage.monster.practise(false)
     this.rig.yaw = 0
     this.rig.film(null, this.reducedMotion ? 0 : 0.9)
   }
@@ -602,7 +656,7 @@ export class GameWorld implements World {
 
   private setQuality(quality: Quality, shadow: number): void {
     this.environment.setShadowSize(shadow)
-    if (quality === 'low') this.outdoors.thin()
+    this.outdoors.thin(quality === 'low')
     if (this.view) this.resize()
   }
 

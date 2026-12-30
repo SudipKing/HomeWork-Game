@@ -1,3 +1,4 @@
+import type { ChaserMood } from '../contract/plan'
 import type { InteractTarget, Place } from '../contract/world'
 import { rooms, Store } from '../state/store'
 import type { Quality } from './renderer'
@@ -10,7 +11,7 @@ const store = new Store()
 const courses = sampleCourses()
 for (const course of courses.slice(0, Number(query.get('built') ?? 1))) store.addCourse(course)
 
-const log: { target: (InteractTarget | null)[]; used: InteractTarget[]; places: Place[] } = { target: [], used: [], places: [] }
+const log: { target: (InteractTarget | null)[]; used: InteractTarget[]; places: Place[]; caught: string[] } = { target: [], used: [], places: [], caught: [] }
 const quality = query.get('quality') as Quality | null
 const world = createWorld(
   document.querySelector<HTMLElement>('#world')!,
@@ -22,6 +23,7 @@ const world = createWorld(
       if (target.kind === 'boss' && query.has('manual')) world.setInputEnabled(false)
     },
     onPlace: (place) => log.places.push(place),
+    onCaught: (itemId) => log.caught.push(itemId),
   },
   { manual: query.has('manual'), ...(quality ? { quality } : {}) },
 )
@@ -37,6 +39,9 @@ const preview = {
   store,
   courses,
   log,
+  chase(threat: number, mood: ChaserMood, title = 'Homework 3: Linked lists', itemId = 'demo'): void {
+    world.setChaser({ itemId, title, threat, mood })
+  },
   /** Simulates time without drawing, then draws once. */
   step(seconds: number): void {
     for (let left = seconds; left > 1e-6; left -= 1 / 30) world.tick(Math.min(left, 1 / 30))

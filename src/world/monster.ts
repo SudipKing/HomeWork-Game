@@ -71,6 +71,7 @@ export class Monster {
   private blink = 2
   private calm = 0
   private beaten = false
+  private practising = false
   private spin = 0
 
   constructor(
@@ -98,6 +99,12 @@ export class Monster {
     this.calm = beaten ? 1 : 0
     this.size.snap(beaten ? this.smallSize : 1)
     this.flag.visible = this.stars.visible = beaten
+  }
+
+  /** Wakes a beaten monster for a practice round, or lets it doze off again. */
+  practise(on: boolean): void {
+    this.practising = on
+    if (on && this.beaten) this.squash.kick(3)
   }
 
   react(action: BossAction): void {
@@ -135,7 +142,8 @@ export class Monster {
     const time = this.look.time.value
     const { size } = this.breed
     this.calm = damp(this.calm, this.beaten ? 1 : 0, 2.5, dt)
-    const turn = this.beaten ? 0 : Math.atan2(player.x - this.root.position.x, player.z - this.root.position.z)
+    const dozing = this.beaten && !this.practising
+    const turn = dozing ? 0 : Math.atan2(player.x - this.root.position.x, player.z - this.root.position.z)
     this.root.rotation.y += angleDelta(this.root.rotation.y, clamp(angleDelta(0, turn), -1.2, 1.2)) * (1 - Math.exp(-3 * dt))
     if (this.hopping > 0) {
       const before = this.hop
@@ -177,7 +185,7 @@ export class Monster {
     })
     this.blink -= dt
     if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 3
-    const shut = this.beaten ? 1 : this.blink < 0 || this.hurt > 0.4 ? 1 : 0.1 + this.rage * 0.1
+    const shut = dozing ? 1 : this.blink < 0 || this.hurt > 0.4 ? 1 : 0.1 + this.rage * 0.1
     for (const lid of this.lids) lid.rotation.x = damp(lid.rotation.x, -0.35 + shut * 1.8, 26, dt)
     for (const pupil of this.pupils) pupil.rotation.set(clamp(0.1 + Math.sin(time * 0.7) * 0.05, -0.3, 0.3), Math.sin(time * 0.9) * 0.16, 0)
     this.flag.visible = this.stars.visible = this.calm > 0.6

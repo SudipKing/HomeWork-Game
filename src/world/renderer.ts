@@ -1,28 +1,28 @@
-import { ACESFilmicToneMapping, HalfFloatType, PCFShadowMap, type PerspectiveCamera, type Scene, Vector2, WebGLRenderer, WebGLRenderTarget } from 'three'
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { ACESFilmicToneMapping, PCFShadowMap, type PerspectiveCamera, type Scene, WebGLRenderer } from 'three'
+import { Post } from './post'
 
 export type Quality = 'high' | 'medium' | 'low'
 
-const TIERS: Record<Quality, { ratio: number; shadow: number; bloom: boolean }> = {
-  high: { ratio: 2, shadow: 2048, bloom: true },
-  medium: { ratio: 1.35, shadow: 1024, bloom: true },
-  low: { ratio: 1, shadow: 1024, bloom: false },
+const TIERS: Record<Quality, { ratio: number; shadow: number; samples: number }> = {
+  high: { ratio: 2, shadow: 2048, samples: 4 },
+  medium: { ratio: 1.35, shadow: 1024, samples: 2 },
+  low: { ratio: 0.9, shadow: 1024, samples: 2 },
 }
-const SLOW_FRAME = 1 / 42
+const SLOW_FRAME = 1 / 50
+/** A step down has to shorten frames at least this much to be kept. */
+const WORTH_IT = 0.93
 const SAMPLE = 75
 
-/** Owns the canvas. Steps quality down when frames run long, and never back up, so it cannot flicker. */
+/** Owns the canvas. Steps quality down when frames run long, and settles for good after at most one step back, so it cannot flicker. */
 export class View {
   readonly renderer: WebGLRenderer
-  private readonly composer: EffectComposer
-  private readonly bloom: UnrealBloomPass
+  private readonly post: Post
   private quality: Quality
   private frames = 0
   private slowTime = 0
   private warmup = 40
+  private settled = false
+  private before: { quality: Quality; average: number } | null = null
 
   constructor(
     private readonly container: HTMLElement,
@@ -34,11 +34,7 @@ export class View {
   ) {
     this.renderer = renderer
     this.quality = fixed ?? (window.matchMedia('(pointer: coarse)').matches ? 'medium' : 'high')
-    this.composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }))
-    this.bloom = new UnrealBloomPass(new Vector2(1, 1), 0.5, 0.65, 0.92)
-    this.composer.addPass(new RenderPass(scene, camera))
-    this.composer.addPass(this.bloom)
-    this.composer.addPass(new OutputPass())
+    this.post = new Post(renderer)
     container.append(renderer.domElement)
     this.applyQuality()
   }
@@ -49,8 +45,8 @@ export class View {
     const ratio = Math.min(window.devicePixelRatio || 1, TIERS[this.quality].ratio)
     this.renderer.setPixelRatio(ratio)
     this.renderer.setSize(width, height)
-    this.composer.setPixelRatio(ratio)
-    this.composer.setSize(width, height)
+    const { width: across, height: down } = this.renderer.domElement
+    this.post.setSize(across, down, TIERS[this.quality].samples)
     return { width, height }
   }
 
@@ -60,16 +56,11 @@ export class View {
   }
 
   render(bloom: number): void {
-    if (!TIERS[this.quality].bloom) {
-      this.renderer.render(this.scene, this.camera)
-      return
-    }
-    this.bloom.strength = bloom
-    this.composer.render()
+    this.post.render(this.scene, this.camera, bloom)
   }
 
   watch(seconds: number): void {
-    if (this.fixed || this.quality === 'low') return
+    if (this.fixed || this.settled) return
     if (this.warmup > 0) {
       this.warmup--
       return
@@ -79,10 +70,20 @@ export class View {
     if (++this.frames < SAMPLE) return
     const average = this.slowTime / this.frames
     this.frames = this.slowTime = 0
+    if (this.before && average > this.before.average * WORTH_IT) {
+      // Lower quality changed nothing, so the browser itself limits the frame rate, as on battery saver.
+      this.settled = true
+      this.change(this.before.quality)
+      return
+    }
+    this.before = null
     if (average < SLOW_FRAME) return
-    this.quality = this.quality === 'high' ? 'medium' : 'low'
-    this.warmup = 30
-    this.applyQuality()
+    if (this.quality === 'low') {
+      this.settled = true
+      return
+    }
+    this.before = { quality: this.quality, average }
+    this.change(this.quality === 'high' ? 'medium' : 'low')
   }
 
   pause(): void {
@@ -91,10 +92,15 @@ export class View {
   }
 
   dispose(): void {
-    this.composer.dispose()
-    this.bloom.dispose()
+    this.post.dispose()
     this.renderer.dispose()
     this.renderer.domElement.remove()
+  }
+
+  private change(quality: Quality): void {
+    this.quality = quality
+    this.warmup = 30
+    this.applyQuality()
   }
 
   private applyQuality(): void {
@@ -103,7 +109,7 @@ export class View {
 }
 
 export function createRenderer(): WebGLRenderer {
-  const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+  const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
   renderer.toneMapping = ACESFilmicToneMapping

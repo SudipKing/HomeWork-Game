@@ -2,6 +2,7 @@ import { Color, Group, Vector3 } from 'three'
 import type { Course } from '../contract/course'
 import type { Place } from '../contract/world'
 import { type Change, PLOT_COUNT, type Store } from '../state/store'
+import type { Ground } from './chase'
 import type { Effects } from './effects'
 import type { Environment, Lamp } from './environment'
 import { House } from './house'
@@ -59,8 +60,13 @@ export class Outdoors implements Stage {
     this.list()
   }
 
-  thin(): void {
-    this.scenery.thin()
+  /** What a creature walking about out here has to respect. */
+  get ground(): Ground {
+    return { obstacles: this.scenery.obstacles, doorsteps: this.plots.map((plot) => plot.front) }
+  }
+
+  thin(on: boolean): void {
+    this.scenery.thin(on)
   }
 
   lotOf(courseId: string): { ruin: Ruin; house: House; plot: Plot } | null {

@@ -237,7 +237,8 @@ function createSky(look: Look): Mesh<SphereGeometry, ShaderMaterial> {
       }`,
   })
   const sky = new Mesh(new SphereGeometry(300, 32, 20), material)
-  sky.renderOrder = -10
+  // After everything solid, so its costly clouds are only drawn where the sky shows.
+  sky.renderOrder = 10
   sky.frustumCulled = false
   return sky
 }

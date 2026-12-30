@@ -27,6 +27,9 @@ export class CameraRig {
   private blend = 1
   private blendSeconds = 1
   private portrait = false
+  private inset = 0
+  private width = 1
+  private tall = 1
   private readonly from: Pose = { position: new Vector3(), look: new Vector3() }
   private readonly pose: Pose = { position: new Vector3(0, 5, 10), look: new Vector3() }
   private readonly next: Pose = { position: new Vector3(), look: new Vector3() }
@@ -38,10 +41,25 @@ export class CameraRig {
     return this.shot !== null
   }
 
+  /** Moves the whole picture down by half of `inset` pixels, so signs clear the bar across the top. */
+  setInset(inset: number): void {
+    if (inset === this.inset) return
+    this.inset = inset
+    this.reframe()
+  }
+
   resize(width: number, height: number): void {
+    this.width = width
+    this.tall = height
     this.camera.aspect = width / Math.max(1, height)
     this.portrait = this.camera.aspect < 0.85
     this.camera.fov = this.portrait ? 60 : 48
+    this.reframe()
+  }
+
+  private reframe(): void {
+    if (this.inset === 0) this.camera.clearViewOffset()
+    else this.camera.setViewOffset(this.width, this.tall, 0, -this.inset / 2, this.width, this.tall)
     this.camera.updateProjectionMatrix()
   }
 

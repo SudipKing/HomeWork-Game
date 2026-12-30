@@ -28,8 +28,9 @@ export class Arena extends Interior {
   readonly distance = 8.6
   readonly pitch = 0.12
   override readonly eyeLine = 2.3
-  override readonly homeYaw = 0
   readonly monster: Monster
+  /** Follows the student, so the monster stays in front of the camera. */
+  override homeYaw = 0
   private readonly seal: MeshBasicMaterial
   private readonly sealGoal = new Color(EMBER)
   private readonly trophy = new Group()
@@ -120,6 +121,7 @@ export class Arena extends Interior {
 
   override update(dt: number, player: Vector3, camera: Vector3): void {
     super.update(dt, player, camera)
+    this.homeYaw = Math.atan2(player.x, player.z + 2.8)
     if (this.monster.update(dt, player)) {
       this.effects.puff(0, 0.1, -2.8, 18, 5)
       this.slammed = true
@@ -145,13 +147,20 @@ export class Arena extends Interior {
     this.monster.react(action)
   }
 
-  /** Over the student's shoulder, looking up at the monster. */
-  battleShot(out: Pose, portrait: boolean): void {
+  /**
+   * Over the student's shoulder, looking up at the monster.
+   * It stands left of centre and above the middle, which leaves the right and the bottom to a quiz panel.
+   */
+  battleShot(out: Pose, aspect: number): void {
     const { height, radius } = this.monster
     const tall = this.monster.isBeaten ? height * 0.7 : height
-    out.position.set(-2.9 - radius * 0.35, 1.7 + tall * 0.26, 2.3 + radius * 2.15)
-    if (portrait) out.position.set(-1.6, 3.2 + height * 0.3, 5.5 + radius * 1.9)
-    out.look.set(0.25, 0.5 + tall * 0.42, -2.6)
+    if (aspect < 0.85) {
+      out.position.set(-1.6, 3.4 + height * 0.3, 6.6 + radius * 3)
+      out.look.set(0.1, -0.6 - radius * 0.7, -2.6)
+      return
+    }
+    out.position.set(-1.6 - radius * 0.2, 2 + tall * 0.26, 3.4 + radius * 2.9)
+    out.look.set(1.9 + radius * 0.75, -0.6 + tall * 0.06, -2.6)
   }
 
   get battleSpot(): { x: number; z: number } {
@@ -170,7 +179,7 @@ export class Arena extends Interior {
   private banner(wall: Wall): void {
     const { boss } = this.floor
     const board = this.board(boss.name, boss.exam.date ? dueLabel(boss.exam.date) : 'Date to be announced', 4.9, 1.45)
-    board.position.set(0, 6.1, 0.4)
+    board.position.set(0, 5, 0.4)
     board.rotation.x = 0.1
     wall.group.add(board)
   }

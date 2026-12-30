@@ -15,6 +15,7 @@ export const PATH_START = 10
 export const PATH_END = -112
 const PLOT_OFFSET = 10.6
 const PLOT_STEP = 17
+const LAMP_OFFSET = 2.9
 export const DOOR_REACH = 5.4
 
 export function pathX(z: number): number {
@@ -28,6 +29,14 @@ export function plotAt(index: number): Plot {
   const x = pathX(z) + side * PLOT_OFFSET
   const yaw = -side * (Math.PI / 2 - 0.55)
   return { x, z, yaw, front: { x: x + Math.sin(yaw) * DOOR_REACH, z: z + Math.cos(yaw) * DOOR_REACH } }
+}
+
+/** Lamps stand past each house on its own side, where they never come between the path and a sign or a door. */
+export function lampSpots(plots: readonly Plot[]): Point[] {
+  return plots.flatMap((plot, i) => {
+    const side = i % 2 === 0 ? -1 : 1
+    return [-1.8, -7.6].map((ahead) => ({ x: pathX(plot.z + ahead) + side * LAMP_OFFSET, z: plot.z + ahead }))
+  })
 }
 
 export function groundHeight(x: number, z: number, plots: readonly Plot[]): number {
