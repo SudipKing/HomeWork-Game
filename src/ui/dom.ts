@@ -17,6 +17,8 @@ interface Props {
   placeholder?: string
   multiple?: boolean
   accept?: string
+  href?: string
+  download?: string
   selected?: boolean
   disabled?: boolean
   hidden?: boolean

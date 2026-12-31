@@ -29,6 +29,11 @@ const actions: UiActions = {
     await saveFile?.clear()
     location.reload()
   },
+  restore: async (snapshot) => {
+    if (!saveFile) throw new Error('This browser is not saving')
+    await saveFile.replace(snapshot)
+    location.reload()
+  },
   playBuild: async (courseId) => world?.playBuild(courseId),
   playBoss: (bossId, action) => world?.playBoss(bossId, action),
 }

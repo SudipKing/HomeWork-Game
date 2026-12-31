@@ -107,6 +107,7 @@ const actions: UiActions = {
   setInputEnabled: log('setInputEnabled'),
   removeCourse: async (courseId) => log('removeCourse')(courseId),
   startOver: async () => log('startOver')(),
+  restore: async () => log('restore')(),
   playBuild: async (courseId) => {
     log('playBuild')(courseId)
     await wait(300)

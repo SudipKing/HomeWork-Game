@@ -4,6 +4,7 @@ import type { Place } from '../contract/world'
 import { rooms, type Store } from '../state/store'
 import { openAddMore } from './add-more'
 import { samePlace } from './agenda'
+import { restoreBackup, saveBackupButton } from './backup'
 import { baseCamp } from './base-camp'
 import { openBossFight } from './boss-fight'
 import { openCaught } from './caught'
@@ -86,7 +87,7 @@ export function createUi(root: HTMLElement, store: Store, planner: PlanSource, e
     hud.dropHint()
     askStudyTime(shell, hud.dock)
   }, ASK_AFTER_MS))
-  const title = titleScreen(themeButton(actions.setTheme), visit, actions.startOver, () => {
+  const title = titleScreen(themeButton(actions.setTheme), visit, [visit.returning && saveBackupButton(store), restoreBackup(store, actions)].filter((part) => part !== false), actions.startOver, () => {
     begun = true
     hud.show()
     actions.begin()
@@ -135,7 +136,7 @@ export function createUi(root: HTMLElement, store: Store, planner: PlanSource, e
       world = false
       begun = true
       camp?.remove()
-      camp = baseCamp(shell, message)
+      camp = baseCamp(shell, message, visit.saves)
       title.remove()
       root.classList.add('is-fatal')
       hud.show()

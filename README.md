@@ -69,7 +69,8 @@ On a phone, use the joystick and tap things.
 
 ## Good to know
 
-- **It saves by itself**, in the browser you are using. It does not follow you to another browser or device, and clearing your browser data deletes it.
+- **It saves by itself**, in the browser you are using. Clearing your browser data deletes it.
+- **Keep a backup.** Press **Save a backup** on the title screen or at the bottom of the quest log. To move to another browser or device, press **Restore a backup** on the title screen there. The file holds the text of your course files, so keep it private.
 - **Your files stay in your browser.** Nothing is uploaded to a server.
 - **On a shared computer,** press **Start over** on the title screen when you are done. It deletes everything.
 - **It reads** PDF, Word (.docx), text, Markdown, CSV and HTML. Scanned PDFs, slides and old .doc files do not work.

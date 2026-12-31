@@ -78,6 +78,20 @@ export class SaveFile {
     await finish(change)
   }
 
+  /** Overwrites the save, whatever this tab or another one holds. The page must reload afterwards. */
+  async replace(snapshot: Snapshot): Promise<void> {
+    this.stopped = true
+    try {
+      await this.queue
+      const change = this.database.transaction(TABLE, 'readwrite')
+      change.objectStore(TABLE).put({ version: 1, revision: crypto.randomUUID(), snapshot } satisfies Save, KEY)
+      await finish(change)
+    } catch (error) {
+      this.stopped = false
+      throw error
+    }
+  }
+
   private stale(events: SaveEvents): void {
     if (this.stopped) return
     this.stopped = true

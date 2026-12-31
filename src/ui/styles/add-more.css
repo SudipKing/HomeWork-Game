@@ -91,6 +91,17 @@
   margin-top: 8px;
 }
 
+.title-backup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  align-items: center;
+}
+
+.title-backup .start-over {
+  margin-top: 0;
+}
+
 .start-over p {
   margin: 0;
 }

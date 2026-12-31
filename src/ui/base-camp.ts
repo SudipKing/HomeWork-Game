@@ -1,11 +1,12 @@
 import { PLOT_COUNT } from '../state/store'
+import { restoreBackup } from './backup'
 import { h } from './dom'
 import { icon } from './icons'
 import { logo } from './logo'
 import type { Shell } from './shell'
 
 /** Stands in for the 3D world when it cannot run. Every planning panel still opens from here. */
-export function baseCamp(shell: Shell, message: string): HTMLElement {
+export function baseCamp(shell: Shell, message: string, saves: boolean): HTMLElement {
   const { store } = shell
   const list = h('ul', { class: 'camp-classes' })
   const add = h('button', { class: 'btn btn-primary btn-big', type: 'button' }, icon('plus'), h('span', {}, 'Add a class'))
@@ -33,6 +34,7 @@ export function baseCamp(shell: Shell, message: string): HTMLElement {
       h('p', { class: 'title-line' }, 'You can still plan from here. Add a class, tick off its tasks and fight the exams from the plan.'),
       list,
       h('div', { class: 'camp-actions' }, add, h('button', { class: 'btn btn-quiet btn-big', type: 'button', on: { click: () => shell.openPlan('today') } }, icon('calendar'), h('span', {}, 'Open the plan'))),
+      saves && restoreBackup(store, shell.actions),
     ),
   )
 }

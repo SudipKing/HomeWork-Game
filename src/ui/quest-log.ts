@@ -1,4 +1,5 @@
 import { agenda, minutesDueSoon, sectionOf, type AgendaItem, type Section } from './agenda'
+import { saveBackupButton } from './backup'
 import { formatDate, formatMinutes, relativeDay } from './dates'
 import { h } from './dom'
 import { icon, kindIcon, kindLabels } from './icons'
@@ -19,7 +20,8 @@ export function questLogView(shell: Shell): { element: HTMLElement; render(): vo
   const summary = h('div', { class: 'log-summary' })
   const filters = h('div', { class: 'chips', role: 'group', 'aria-label': 'Show one class' })
   const list = h('div', { class: 'log-list' })
-  const element = h('div', { class: 'quest-log' }, summary, filters, list)
+  const backup = h('p', { class: 'log-note' }, 'All of this lives in this browser only. ', saveBackupButton(store))
+  const element = h('div', { class: 'quest-log' }, summary, filters, list, backup)
 
   const render = (): void => {
     const now = shell.planner.plan.today
@@ -37,6 +39,7 @@ export function questLogView(shell: Shell): { element: HTMLElement; render(): vo
     const late = groups.get('overdue')?.length ?? 0
     if (late > 0) summary.append(h('span', { class: 'late-count' }, icon('alert'), `${late} overdue`))
     summary.hidden = items.length === 0
+    backup.hidden = store.courses.length === 0
 
     filters.hidden = store.courses.length < 2
     filters.replaceChildren(chip('All classes', null), ...store.courses.map((course) => chip(course.code, course.id)))

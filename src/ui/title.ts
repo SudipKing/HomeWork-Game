@@ -9,7 +9,7 @@ export interface Visit {
   saves: boolean
 }
 
-export function titleScreen(themeButton: HTMLElement, { returning, saves }: Visit, onStartOver: () => Promise<void>, onBegin: () => void): HTMLElement {
+export function titleScreen(themeButton: HTMLElement, { returning, saves }: Visit, backup: HTMLElement[], onStartOver: () => Promise<void>, onBegin: () => void): HTMLElement {
   const begin = h('button', { class: 'btn btn-primary btn-big', type: 'button' }, h('span', {}, returning ? 'Keep walking' : 'Begin the walk'), icon('next'))
   const startOver = h('div', { class: 'start-over' })
   const offer = (focus: boolean): void => {
@@ -38,6 +38,7 @@ export function titleScreen(themeButton: HTMLElement, { returning, saves }: Visi
       begin,
       h('p', { class: 'title-note' }, saves ? 'Saved in this browser only. Nothing is sent anywhere.' : 'This browser is blocking saves, so a refresh starts over.'),
       startOver,
+      saves && h('div', { class: 'title-backup' }, ...backup),
     ),
   )
   begin.addEventListener('click', () => {
