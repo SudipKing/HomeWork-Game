@@ -22,7 +22,7 @@ export function buildCourse(draft: CourseDraft, materials: Material[], plot: num
       id: `${id}-week-${week}`,
       week,
       topic: draft.weekTopics[week]?.trim() ?? '',
-      startDate: startDate && (weekStart(week) ?? countWeeks(startDate, week)),
+      startDate: startDate && realDate(weekStart(week) ?? countWeeks(startDate, week)),
       tasks: [],
     }
   })
@@ -84,4 +84,9 @@ function compareExams(a: DraftExam, b: DraftExam): number {
 
 function countWeeks(startDate: IsoDate, week: number): IsoDate {
   return week === 1 ? startDate : addDays(schoolMonday(startDate), (week - 1) * 7)
+}
+
+/** Counting on from the end of the year 9999 leaves the calendar. */
+function realDate(date: IsoDate): IsoDate | null {
+  return isIsoDate(date) ? date : null
 }

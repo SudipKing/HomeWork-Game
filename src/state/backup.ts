@@ -46,7 +46,8 @@ const isTask = shape({
   week: isWeek, due: isDate, minutes: isAmount, details: isText, doubt: optional(isText), coins: isAmount,
 })
 const isRoom = shape({ id: isId, week: isWeek, topic: isText, startDate: isDate, tasks: listOf(isTask) })
-const isExam = shape({ id: isId, title: isText, kind: oneOf('midterm', 'final'), week: isWeek, date: isDate, doubt: optional(isText) })
+/** Older versions could save a half-typed exam date. The store clears it, so the rest is not lost. */
+const isExam = shape({ id: isId, title: isText, kind: oneOf('midterm', 'final'), week: isWeek, date: (value) => value === null || isText(value), doubt: optional(isText) })
 const isBoss = shape({ id: isId, name: isText, exam: isExam, weeks: listOf(isWeek), coins: isAmount })
 const isWeeksFloor = shape({ id: isId, kind: oneOf('weeks'), name: isText, rooms: (value) => listOf(isRoom)(value) && (value as unknown[]).length > 0 })
 const isExamFloor = shape({ id: isId, kind: oneOf('exam'), name: isText, boss: isBoss })

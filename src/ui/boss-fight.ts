@@ -95,12 +95,16 @@ export function openBossFight(shell: Shell, bossId: string, startNow = false): v
       .flatMap((room) => room.tasks)
       .filter((task) => !store.isDone(task.id)).length
     const beaten = store.isBeaten(bossId)
-    const date = boss.exam.date
-    const dateField = field('Exam date', dateInput(date, `${bossId}-date`, (next) => { store.setDate(bossId, next); intro() }), 'fight-date')
+    const examLine = (): string => {
+      const { date } = boss.exam
+      return `${course.code}, ${boss.exam.title}${date ? `. ${formatDate(date)}, ${relativeDay(date, today())}` : ''}`
+    }
+    const exam = h('p', { class: 'fight-exam' }, examLine())
+    const dateField = field('Exam date', dateInput(boss.exam.date, `${bossId}-date`, (next) => { store.setDate(bossId, next); exam.textContent = examLine() }), 'fight-date')
     const start = h('button', { class: 'btn btn-primary', type: 'button', on: { click: begin } }, saved.has(bossId) ? 'Continue the fight' : beaten ? 'Practise again' : 'Start the fight')
     showStage(
       'intro',
-      h('p', { class: 'fight-exam' }, `${course.code}, ${boss.exam.title}${date ? `. ${formatDate(date)}, ${relativeDay(date, today())}` : ''}`),
+      exam,
       h('p', { class: 'fight-lead' }, beaten
         ? 'You already beat this one. Fight it again for practice, nothing is at stake.'
         : `It guards ${weekRange(boss.weeks)}. Answer 7 of its 10 questions to win ${coinsText(boss.coins)}. Losing costs nothing.`),

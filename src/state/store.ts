@@ -2,6 +2,7 @@ import type { Boss, Course, DraftTask, ExamKind, IsoDate, Material, Room, Task }
 import type { PlanItem, StudySettings } from '../contract/plan'
 import { classLabel } from './class-label'
 import { toTask } from '../engine/build/to-task'
+import { isIsoDate } from '../engine/draft/dates'
 
 export const PLOT_COUNT = 6
 const ROOM_CLEAR_BONUS = 25
@@ -128,6 +129,8 @@ export class Store {
   /** Only for a new store, before anything listens. */
   restore(snapshot: Snapshot): void {
     this.courses.push(...snapshot.courses)
+    // Older versions could save a half-typed exam date, such as the year 0027.
+    for (const { exam } of this.courses.flatMap(bosses)) if (!isIsoDate(exam.date)) exam.date = null
     for (const id of snapshot.done) this.done.add(id)
     for (const id of snapshot.beaten) this.beaten.add(id)
     for (const [id, minutes] of snapshot.logged) this.logged.set(id, minutes)
@@ -187,6 +190,7 @@ export class Store {
 
   /** Changes the due date of a task, which moves it to that week's room, or the date of an exam. */
   setDate(itemId: string, date: IsoDate | null): void {
+    if (date !== null && !isIsoDate(date)) return
     const place = this.findTask(itemId)
     if (place) {
       const week = (date ? weekOn(place.course, date) : null) ?? place.room.week

@@ -69,6 +69,7 @@ export function openTaskCard(shell: Shell, taskId: string): void {
   ].filter((part) => part !== undefined && part !== ''))
 
   const toggle = (done: boolean, from: Element): void => {
+    if (store.isDone(task.id) === done) return
     const before = store.coins
     store.setDone(task.id, done)
     const change = store.coins - before

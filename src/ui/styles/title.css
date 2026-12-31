@@ -24,6 +24,8 @@
 .title-copy,
 .camp-copy {
   display: grid;
+  /* Without a limit, one long class name widens everything here, the logo included. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   justify-items: start;
   width: min(100%, 560px);
@@ -122,6 +124,7 @@
 
 .camp-classes {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   width: 100%;
 }
@@ -133,6 +136,11 @@
   padding: 12px 16px;
   background: var(--panel);
   border-radius: var(--cut);
+}
+
+.camp-classes strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .camp-name {

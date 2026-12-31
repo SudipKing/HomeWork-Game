@@ -18,9 +18,18 @@ export function numberInput(value: number, min: number, max: number, step: numbe
   return h('input', { type: 'number', value, min, max, step, inputmode: 'numeric', 'data-field': name })
 }
 
+/** Browsers report a date after every key, so typing 2027 passes through the years 2, 20 and 202. Those are not passed on. */
 export function dateInput(value: string | null, name: string, onChange: (value: string | null) => void): HTMLInputElement {
   const input = h('input', { type: 'date', value, 'data-field': name })
-  input.addEventListener('change', () => onChange(input.value || null))
+  let saved = value ?? ''
+  const isHalfTyped = (): boolean => input.validity.badInput || (input.value !== '' && !/^2\d{3}-/.test(input.value))
+  input.addEventListener('change', () => {
+    if (isHalfTyped() || input.value === saved) return
+    saved = input.value
+    onChange(saved || null)
+  })
+  // Leaving halfway puts the saved date back, so the box never shows something that was not kept.
+  input.addEventListener('blur', () => { if (isHalfTyped()) input.value = saved })
   return input
 }
 

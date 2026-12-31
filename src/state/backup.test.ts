@@ -59,3 +59,15 @@ test.each<[string, (snapshot: any) => void]>([
   damage(file.snapshot)
   expect(() => readBackup(JSON.stringify(file))).toThrow('damaged')
 })
+
+test('a half-typed exam date never reaches the save, and an old one is cleared', async () => {
+  const store = await used()
+  const exam = store.planItems().find((item) => item.exam)!
+  store.setDate(exam.id, '0027-01-20')
+  expect(store.planItems().find((item) => item.exam)!.due).toBe(exam.due)
+  store.findBoss(exam.id)!.boss.exam.date = '0027-01-20'
+  const back = new Store()
+  back.restore(readBackup(writeBackup(store.snapshot())))
+  expect(back.planItems().find((item) => item.exam)!.due).toBeNull()
+  expect(back.coins).toBe(store.coins)
+})

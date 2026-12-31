@@ -8,6 +8,8 @@ import type { Shell } from './shell'
 import { createWorkLog, type WorkLog } from './work-log'
 
 const WEEK_DAYS = 6
+/** Work that will not fit, listed by name. */
+const SHORT_SHOWN = 5
 
 const sum = (day: PlanDay): number => day.sessions.reduce((total, session) => total + session.minutes, 0)
 
@@ -141,7 +143,8 @@ export function todayView(shell: Shell): { element: HTMLElement; render(): void 
     return h('div', { class: 'warning', role: 'group', 'aria-label': 'Work that will not fit' }, icon('alert'),
       h('div', {},
         h('strong', {}, short.length === 1 ? 'One thing will not fit' : `${short.length} things will not fit`),
-        h('ul', {}, ...short.map(({ item, plan: itemPlan }) => h('li', {}, `${item.title} is ${formatMinutes(itemPlan.shortfall)} short, ${item.due ? `due ${dayName(item.due, planner.plan.today)}` : ''}.`))),
+        h('ul', {}, ...short.slice(0, SHORT_SHOWN).map(({ item, plan: itemPlan }) => h('li', {}, `${item.title} is ${formatMinutes(itemPlan.shortfall)} short, ${item.due ? `due ${dayName(item.due, planner.plan.today)}` : ''}.`)),
+          short.length > SHORT_SHOWN && h('li', {}, `And ${short.length - SHORT_SHOWN} more, all in the quest log.`)),
         h('p', {}, 'Study more on some days, or correct an estimate that is too high.'),
         h('div', { class: 'dialog-actions' },
           button('Add study time', 'btn-small', shell.openStudyTime, 'clock', 'add-time'),
