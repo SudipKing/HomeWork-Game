@@ -1,4 +1,4 @@
-import type { Point } from './layout'
+import type { Point } from './physics/shapes'
 import { clamp } from './math'
 
 export interface InputEvents {

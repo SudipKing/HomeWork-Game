@@ -13,6 +13,8 @@ import type { Look } from './look'
 import { hash, Random, Spring, TAU } from './math'
 import { type BossAction, Monster } from './monster'
 import { AMBER, EMBER, TEAL } from './palette'
+import { footprints } from './physics/footprints'
+import { placed, round } from './physics/shapes'
 import { exitPicture, stairPicture } from './pictures'
 import type { Spawn } from './stage'
 import { dueLabel } from './text'
@@ -88,9 +90,10 @@ export class Arena extends Interior {
     const beaten = store.isBeaten(floor.boss.id)
     this.monster.settle(beaten)
     this.root.add(this.monster.root)
-    this.obstacles.push({ kind: 'round', x: 0, z: -2.8, r: this.monster.radius })
+    this.solids.add(round(0, -2.8, this.monster.radius))
     if (beaten) this.sealGoal.set(TEAL)
     this.buildTrophy()
+    if (beaten) this.blockTrophy()
     this.trophySize = this.animate(new Spring(beaten ? 1 : 0, 120, 8), (value) => {
       this.trophy.visible = value > 0.02
       this.trophy.scale.setScalar(Math.max(0.001, value))
@@ -137,6 +140,7 @@ export class Arena extends Interior {
   refresh(change: Change): void {
     if (change.kind !== 'boss-defeated' || change.bossId !== this.floor.boss.id) return
     this.sealGoal.set(TEAL)
+    if (this.trophySize.target === 0) this.blockTrophy()
     this.trophySize.target = 1
     if (!this.monster.isBeaten) this.monster.react('defeated')
     this.usables.find((usable) => usable.target.kind === 'boss')!.mark.y = this.monster.height * 0.75 + 0.9
@@ -198,14 +202,16 @@ export class Arena extends Interior {
     for (let i = 0; i < 34; i++) {
       const angle = random.range(0, TAU)
       const away = apothem - random.range(0.5, 1.4)
-      kit.box(random.range(0.2, 0.6), random.range(0.15, 0.4), random.range(0.2, 0.5), new Color('#8078a0').multiplyScalar(random.range(0.6, 1)), { x: Math.cos(angle) * away, y: 0.1, z: Math.sin(angle) * away, ry: random.range(0, 3), rx: random.range(-0.3, 0.3) }, 0.05)
+      const width = random.range(0.2, 0.6)
+      this.solids.add(round(Math.cos(angle) * away, Math.sin(angle) * away, Math.max(0.2, width / 2)))
+      kit.box(width, random.range(0.15, 0.4), random.range(0.2, 0.5), new Color('#8078a0').multiplyScalar(random.range(0.6, 1)), { x: Math.cos(angle) * away, y: 0.1, z: Math.sin(angle) * away, ry: random.range(0, 3), rx: random.range(-0.3, 0.3) }, 0.05)
     }
     for (const side of [-1, 1]) {
       const x = side * 6.2
       const z = -3.6
       kit.tube(0.62, 0.72, 4.4, '#7d74a2', { x, y: 2.4, z }, 10).box(1.8, 0.4, 1.8, '#5d547f', { x, y: 0.2, z }, 0.08).box(1.7, 0.36, 1.7, '#5d547f', { x, y: 4.7, z }, 0.08)
       for (let band = 0; band < 3; band++) kit.ring(0.68, 0.07, '#4a4168', { x, y: 1 + band * 1.35, z, rx: Math.PI / 2 })
-      this.obstacles.push({ kind: 'round', x, z, r: 0.95 })
+      this.solids.add(...placed([footprints.pillar()], { x, z, yaw: 0 }))
     }
     this.root.add(kit.mesh(this.look.solid))
     const skulls = new Kit()
@@ -218,6 +224,11 @@ export class Arena extends Interior {
       halo.position.set(side * 6.2, 5.3, -3.6)
       this.root.add(halo)
     }
+  }
+
+  private blockTrophy(): void {
+    const { x, z } = this.trophy.position
+    this.solids.add(...placed([footprints.trophy()], { x, z, yaw: 0 }))
   }
 
   private buildTrophy(): void {

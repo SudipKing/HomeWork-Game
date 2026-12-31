@@ -1,6 +1,9 @@
 import type { ChaserMood } from '../contract/plan'
-import { type Obstacle, PATH_END, PATH_START, pathX, type Point, pushOut } from './layout'
+import { PATH_END, PATH_START, pathX } from './layout'
 import { angleDelta, clamp, damp, lerp } from './math'
+import { pushOut } from './physics/push-out'
+import type { Point } from './physics/shapes'
+import type { Solids } from './physics/solids'
 
 /** Always below the player's walking speed, so walking away is enough to escape. */
 export const TOP_SPEED = 5.6
@@ -19,6 +22,8 @@ const STUMBLE = 2.6
 const STRAY = 6.9
 const FOLLOW = 13
 const KERB = 2.3
+/** It strides over anything a hop would clear, such as a fence. */
+const STRIDE = 1
 
 export type ChaseState = 'rest' | 'hunt' | 'crouch' | 'leap' | 'gloat' | 'stumble' | 'retreat'
 export type ChaseEvent = 'pounce' | 'caught' | 'missed' | null
@@ -31,7 +36,7 @@ export interface Prey extends Point {
 }
 
 export interface Ground {
-  obstacles: readonly Obstacle[]
+  solids: Pick<Solids, 'push'>
   /** Where the player stands to use a door or a ruin. */
   doorsteps: readonly Point[]
 }
@@ -259,7 +264,7 @@ export class Chase implements Point {
 
   private confine(): void {
     this.z = clamp(this.z, PATH_END + 4, PATH_START)
-    for (const obstacle of this.ground.obstacles) pushOut(obstacle, this, this.radius * 0.7)
+    this.ground.solids.push(this, this.radius * 0.7, STRIDE)
     for (const step of this.ground.doorsteps) pushOut({ kind: 'round', x: step.x, z: step.z, r: DOORSTEP }, this, this.radius)
     const reach = STRAY - this.radius
     this.x = clamp(this.x, pathX(this.z) - reach, pathX(this.z) + reach)

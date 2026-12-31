@@ -1,10 +1,10 @@
 import { Color, Matrix4, Quaternion, Vector3 } from 'three'
 import type { CameraRig } from './camera'
 import type { Effects } from './effects'
-import type { House } from './house'
+import type { House } from './buildings/house'
 import type { Look } from './look'
 import { clamp, ease, lerp, Random, TAU } from './math'
-import type { Ruin } from './ruin'
+import type { Ruin } from './buildings/ruin'
 import type { Timeline } from './timeline'
 
 const LIFT_END = 0.75
@@ -112,4 +112,3 @@ export async function playBuildSequence(tools: { timeline: Timeline; effects: Ef
   await Promise.all([flight, roof, timeline.run(0, () => undefined, 3.35)])
   ruin.root.visible = false
 }
-

@@ -17,10 +17,14 @@ import type { Change } from '../state/store'
 import type { Lamp } from './environment'
 import { Kit } from './kit'
 import { plaqueTexture } from './labels'
-import { type Facet, keepInside, type Obstacle, type Point, pushOut } from './layout'
+import type { Facet } from './layout'
 import type { Look } from './look'
 import { Spring } from './math'
 import { AMBER, type Setting, WOOD } from './palette'
+import { keepInside } from './physics/push-out'
+import { settle } from './physics/settle'
+import { box, type Obstacle, placed, type Point } from './physics/shapes'
+import { Solids } from './physics/solids'
 import type { Spawn, Stage, Usable } from './stage'
 
 /** How far the camera may back out through a wall. That wall hides itself, like a doll's house. */
@@ -41,6 +45,9 @@ export interface Trim {
   map: CanvasTexture
 }
 
+/** Panels and rails stick out this far from a wall. */
+const SKIRTING = 0.25
+
 export abstract class Interior implements Stage {
   readonly root = new Group()
   abstract readonly setting: Setting
@@ -51,7 +58,7 @@ export abstract class Interior implements Stage {
   readonly usables: Usable[] = []
   readonly lamps: Lamp[] = []
   protected readonly walls: Wall[] = []
-  protected readonly obstacles: Obstacle[] = []
+  protected readonly solids = new Solids()
   private readonly springs: (() => void)[] = []
   private readonly papers = new Map<string, MeshStandardMaterial>()
 
@@ -64,9 +71,16 @@ export abstract class Interior implements Stage {
     return 0
   }
 
-  confine(point: Point, radius: number): void {
-    for (const obstacle of this.obstacles) pushOut(obstacle, point, radius)
-    keepInside(this.walls, point, radius + 0.25)
+  confine(point: Point, radius: number, feet = 0): boolean {
+    return settle(() => {
+      const bumped = this.solids.push(point, radius, feet)
+      return keepInside(this.walls, point, radius + SKIRTING) || bumped
+    })
+  }
+
+  /** Makes something against a wall solid. Shapes are measured from the middle of the wall. */
+  protected block(wall: Wall, ...shapes: Obstacle[]): void {
+    this.solids.add(...placed(shapes, wall))
   }
 
   limitCamera(look: Vector3, position: Vector3): void {
@@ -215,6 +229,7 @@ export abstract class Interior implements Stage {
       .box(0.34, 3, 0.4, frame, { x: 1.18, y: 1.5, z: 0.16 }, 0.07)
       .box(2.9, 0.36, 0.46, frame, { y: 3.08, z: 0.16 }, 0.07)
       .box(2.5, 0.12, 0.7, frame, { y: 0.05, z: 0.3 }, 0.04)
+    this.block(wall, box(-1.18, 0.16, 0.34, 0.4), box(1.18, 0.16, 0.34, 0.4))
     const board = this.board(sign.title, sign.detail, 2.8, 0.94)
     const group = new Group()
     board.position.set(0, 3.88, 0.24)

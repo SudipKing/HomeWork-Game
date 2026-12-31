@@ -5,16 +5,25 @@ import { type Change, PLOT_COUNT, type Store } from '../state/store'
 import type { Ground } from './chase'
 import type { Effects } from './effects'
 import type { Environment, Lamp } from './environment'
-import { House } from './house'
-import { groundHeight, PATH_END, PATH_START, pathX, type Plot, plotAt, type Point, pushOut, rayBox } from './layout'
+import { House } from './buildings/house'
+import { houseSolids, houseSteps } from './buildings/house-solids'
+import { Ruin } from './buildings/ruin'
+import { groundHeight, PATH_END, PATH_START, pathX, type Plot, plotAt } from './layout'
 import type { Look } from './look'
 import { clamp, TAU } from './math'
 import { AMBER } from './palette'
-import { Ruin } from './ruin'
-import { createScenery, type Scenery } from './scenery'
+import { pushOut } from './physics/push-out'
+import { settle } from './physics/settle'
+import { box, placed, type Point } from './physics/shapes'
+import { rayBox } from './physics/sight'
+import { Solids } from './physics/solids'
+import { type Step, stepHeight } from './physics/steps'
+import { createScenery, type Scenery } from './scenery/scenery'
 import type { Spawn, Stage, Usable } from './stage'
 
 const ROAM = 19
+/** Distance from the middle of a plot to its door. */
+const DOOR = 3.2
 /** Keeps lamp posts from filling the view. */
 const LAMP_CLEARANCE = 3.4
 const ignore = () => undefined
@@ -39,6 +48,8 @@ export class Outdoors implements Stage {
   private readonly plots = Array.from({ length: PLOT_COUNT }, (_, i) => plotAt(i))
   private readonly lots: Lot[]
   private readonly scenery: Scenery
+  private solids = new Solids()
+  private steps: Step[] = []
   private smoke = 0
 
   constructor(
@@ -57,12 +68,13 @@ export class Outdoors implements Stage {
       return { plot, ruin, house: null, waiting: 0 }
     })
     for (const course of store.courses) this.addHouse(course)
+    this.solidify()
     this.list()
   }
 
   /** What a creature walking about out here has to respect. */
   get ground(): Ground {
-    return { obstacles: this.scenery.obstacles, doorsteps: this.plots.map((plot) => plot.front) }
+    return { solids: { push: (point, radius, feet) => this.solids.push(point, radius, feet) }, doorsteps: this.plots.map((plot) => plot.front) }
   }
 
   thin(on: boolean): void {
@@ -80,18 +92,22 @@ export class Outdoors implements Stage {
   }
 
   groundAt(x: number, z: number): number {
-    return groundHeight(x, z, this.plots)
+    return groundHeight(x, z, this.plots) + stepHeight(this.steps, { x, z })
   }
 
-  confine(point: Point, radius: number): void {
+  confine(point: Point, radius: number, feet = 0): boolean {
+    return settle(() => {
+      const strayed = this.stayInValley(point)
+      return this.solids.push(point, radius, feet) || strayed
+    })
+  }
+
+  private stayInValley(point: Point): boolean {
+    const { x, z } = point
     point.z = clamp(point.z, PATH_END + 2, PATH_START + 3)
     const middle = pathX(point.z)
     point.x = clamp(point.x, middle - ROAM, middle + ROAM)
-    for (const obstacle of this.scenery.obstacles) pushOut(obstacle, point, radius)
-    for (const lot of this.lots) {
-      if (lot.house) for (const obstacle of lot.house.obstacles) pushOut(obstacle, point, radius)
-      else pushOut({ kind: 'box', x: lot.plot.x, z: lot.plot.z, halfWidth: 3.5, halfDepth: 3.1, yaw: lot.plot.yaw, height: 4 }, point, radius)
-    }
+    return point.x !== x || point.z !== z
   }
 
   limitCamera(look: Vector3, position: Vector3): void {
@@ -99,7 +115,7 @@ export class Outdoors implements Stage {
     for (const lot of this.lots) {
       if (!lot.house && !lot.ruin.root.visible) continue
       const height = lot.house?.height ?? 3.6
-      reach = Math.min(reach, rayBox({ kind: 'box', x: lot.plot.x, z: lot.plot.z, halfWidth: 3.6, halfDepth: 3.2, yaw: lot.plot.yaw, height }, look, position, 0.35))
+      reach = Math.min(reach, rayBox(box(lot.plot.x, lot.plot.z, 7.2, 6.4, lot.plot.yaw, height), look, position, 0.35))
     }
     if (reach < 1) {
       const lost = (1 - reach) * position.distanceTo(look)
@@ -163,13 +179,23 @@ export class Outdoors implements Stage {
     const lot = this.lots[course.plot]!
     const house = new House(this.look, course, this.store)
     this.stand(house.root, lot.plot)
-    house.settle()
     lot.house = house
     lot.ruin.root.visible = false
     this.root.add(house.root)
     const glow = new Vector3(0, 2.4, 4.4).applyAxisAngle(new Vector3(0, 1, 0), lot.plot.yaw)
     this.lamps.push({ x: lot.plot.x + glow.x, y: house.root.position.y + glow.y, z: lot.plot.z + glow.z, color: new Color('#ffa85a'), power: 15 })
+    this.solidify()
     return house
+  }
+
+  /** Lists everything solid again, because a house has other edges than the ruin it replaced. */
+  private solidify(): void {
+    this.solids = new Solids(this.scenery.solids)
+    this.steps = []
+    for (const { plot, house, ruin } of this.lots) {
+      this.solids.add(...(house ? houseSolids(plot) : placed(ruin.solids, plot)))
+      if (house) this.steps.push(...houseSteps(plot))
+    }
   }
 
   private stand(root: Group, plot: Plot): void {
@@ -182,7 +208,8 @@ export class Outdoors implements Stage {
     this.lots.forEach(({ plot, ruin, house }, i) => {
       const y = this.groundAt(plot.front.x, plot.front.z)
       const place = new Vector3(plot.x + Math.sin(plot.yaw) * 3.7, y + 3.3, plot.z + Math.cos(plot.yaw) * 3.7)
-      const common = { x: plot.front.x, z: plot.front.z, reach: 3.4, mark: place, view: null }
+      // Measured from the door itself, so it is still ahead of someone standing on the top step.
+      const common = { x: plot.x + Math.sin(plot.yaw) * DOOR, z: plot.z + Math.cos(plot.yaw) * DOOR, reach: 5.2, mark: place, view: null }
       if (house) this.usables.push({ ...common, target: { kind: 'house', courseId: house.course.id }, hit: house.hit, focus: ignore, nudge: () => house.nudge() })
       else this.usables.push({ ...common, target: { kind: 'ruin', plot: i }, hit: ruin.hit, focus: ignore, nudge: () => ruin.nudge() })
     })

@@ -1,28 +1,30 @@
-import { type Object3D, Raycaster, Vector2, Vector3 } from 'three'
+import { Vector3 } from 'three'
 import type { Chaser as Threat } from '../contract/plan'
 import type { InteractTarget, Place, Theme, World, WorldEvents } from '../contract/world'
 import type { Change, Store } from '../state/store'
 import { Arena } from './arena'
 import { playBuildSequence } from './build'
+import type { House } from './buildings/house'
 import { CameraRig, type Pose } from './camera'
 import { Chaser } from './chaser'
 import { Curtain } from './curtain'
 import { Effects } from './effects'
 import { Environment } from './environment'
 import { Hall } from './hall'
-import type { House } from './house'
 import { Input } from './input'
-import { groundHeight, type Plot, type Point, pathX } from './layout'
+import { groundHeight, type Plot, pathX } from './layout'
 import { Look } from './look'
 import { Marker } from './marker'
 import { angleDelta, clamp } from './math'
 import type { BossAction } from './monster'
+import { Movement } from './movement'
 import { Outdoors } from './outdoors'
 import { AMBER, EMBER, TEAL } from './palette'
 import { Player, PLAYER_RADIUS } from './player'
 import { createRenderer, type Quality, View } from './renderer'
 import { WeekRoom } from './room'
 import type { Stage, Usable } from './stage'
+import { isFacing, nearest, tapped } from './targeting'
 import { Timeline } from './timeline'
 
 export interface WorldOptions {
@@ -56,16 +58,12 @@ export class GameWorld implements World {
   private readonly chaser: Chaser
   private readonly view: View
   private readonly input: Input
+  private readonly movement: Movement
   private readonly curtain: Curtain
   private readonly marker: Marker
-  private readonly raycaster = new Raycaster()
   private readonly resizer: ResizeObserver
   private readonly unsubscribe: () => void
-  private readonly wish = new Vector3()
-  private readonly stick: Point = { x: 0, z: 0 }
-  private readonly lastStick: Point = { x: 0, z: 0 }
   private readonly chest = new Vector3()
-  private basisYaw = 0
   private started = false
   private rendered = false
   private travelling = false
@@ -78,7 +76,6 @@ export class GameWorld implements World {
   private frameId = 0
   private lastTime = 0
   private disposed = false
-  private footstep = 0
 
   constructor(
     container: HTMLElement,
@@ -106,10 +103,11 @@ export class GameWorld implements World {
       onOrbit: (dx, dy) => {
         if (!this.canAct) return
         this.rig.orbit(dx, dy)
-        this.basisYaw = this.rig.yaw
+        this.movement.align()
       },
       onZoom: (factor) => this.rig.zoomBy(factor),
     })
+    this.movement = new Movement(this.player, this.input, this.rig, this.effects)
     this.unsubscribe = store.subscribe((change) => this.refresh(change))
     this.resizer = new ResizeObserver(() => this.resize())
     this.resizer.observe(container)
@@ -295,7 +293,7 @@ export class GameWorld implements World {
   private step(dt: number): void {
     this.look.time.value += dt
     this.timeline.update(dt)
-    this.walk(dt)
+    this.movement.update(dt, this.stage, this.canAct, this.battle && this.stage instanceof Arena ? this.stage.monster.root.position : null)
     if (!this.travelling && !this.staged && this.started) this.setTarget(this.nearest())
     this.aim()
     this.rig.update(dt, this.player.position, this.stage, this.look.time.value)
@@ -332,58 +330,13 @@ export class GameWorld implements World {
     this.events.onCaught(chaser.usable.target.itemId)
   }
 
-  private walk(dt: number): void {
-    this.input.read(this.stick)
-    const { stick, lastStick, wish } = this
-    if (!this.canAct) stick.x = stick.z = 0
-    const pushing = stick.x !== 0 || stick.z !== 0
-    // Holding one direction keeps walking the same way in the world even while the camera swings round.
-    const turned = Math.abs(angleDelta(Math.atan2(stick.x, stick.z), Math.atan2(lastStick.x, lastStick.z))) > 0.4
-    if (pushing && (turned || (lastStick.x === 0 && lastStick.z === 0))) {
-      this.basisYaw = this.rig.yaw
-      lastStick.x = stick.x
-      lastStick.z = stick.z
-    }
-    if (!pushing) lastStick.x = lastStick.z = 0
-    const sin = Math.sin(this.basisYaw)
-    const cos = Math.cos(this.basisYaw)
-    wish.set(stick.x * cos - stick.z * sin, 0, -stick.x * sin - stick.z * cos)
-    const { player } = this
-    player.steer(wish, this.input.sprinting, dt)
-    if (this.battle && this.stage instanceof Arena) player.face(0, -2.8, dt)
-    const { position, velocity } = player
-    const x = position.x + velocity.x * dt
-    const z = position.z + velocity.z * dt
-    position.x = x
-    position.z = z
-    this.stage.confine(position, PLAYER_RADIUS)
-    if (dt > 0) {
-      velocity.x += (position.x - x) / dt * 0.5
-      velocity.z += (position.z - z) / dt * 0.5
-    }
-    if (player.update(dt, this.stage.groundAt(position.x, position.z))) this.effects.puff(position.x, position.y + 0.05, position.z, 8, 1.6)
-    const speed = Math.hypot(velocity.x, velocity.z)
-    this.footstep += speed * dt
-    if (this.footstep > 1.9 && speed > 7.5 && player.grounded) {
-      this.footstep = 0
-      this.effects.puff(position.x, position.y + 0.05, position.z, 2, 0.7)
-    }
-  }
-
   private aim(): void {
-    const view = this.target && this.facing(this.target) ? this.target.view : null
+    const view = this.target && isFacing(this.player, this.target) ? this.target.view : null
     const walking = Math.hypot(this.player.velocity.x, this.player.velocity.z) > 2
     if (view !== null) this.rig.suggestYaw(view)
     else if (this.stage.homeYaw !== null) this.rig.suggestYaw(this.stage.homeYaw)
     else if (walking && Math.abs(angleDelta(this.rig.yaw, this.player.heading + Math.PI)) < 2.1) this.rig.suggestYaw(this.player.heading + Math.PI)
     else this.rig.suggestYaw(null)
-  }
-
-  private facing({ mark }: Usable): boolean {
-    const { position, heading } = this.player
-    const dx = mark.x - position.x
-    const dz = mark.z - position.z
-    return dx * Math.sin(heading) + dz * Math.cos(heading) > 0.35 * Math.hypot(dx, dz)
   }
 
   private get canAct(): boolean {
@@ -392,28 +345,9 @@ export class GameWorld implements World {
 
   /** Doors, ruins and notes come first. The chaser is only offered where nothing else is. */
   private nearest(): Usable | null {
-    const best = this.closest(this.stage.usables)
+    const best = nearest(this.player, this.stage.usables, this.target)
     const { usable } = this.chaser
-    return best ?? (this.stage === this.outdoors && usable ? this.closest([usable]) : null)
-  }
-
-  private closest(usables: readonly Usable[]): Usable | null {
-    const { position, heading } = this.player
-    let best: Usable | null = null
-    let bestScore = Infinity
-    for (const usable of usables) {
-      const dx = usable.x - position.x
-      const dz = usable.z - position.z
-      const distance = Math.hypot(dx, dz)
-      if (distance > usable.reach + (usable === this.target ? 0.3 : 0)) continue
-      const ahead = distance < 0.01 ? 1 : (dx * Math.sin(heading) + dz * Math.cos(heading)) / distance
-      if (ahead < -0.2 && distance > 0.9) continue
-      const score = distance - ahead * 0.45 - (usable === this.target ? 0.25 : 0)
-      if (score >= bestScore) continue
-      best = usable
-      bestScore = score
-    }
-    return best
+    return best ?? (this.stage === this.outdoors && usable ? nearest(this.player, [usable], this.target) : null)
   }
 
   private setTarget(usable: Usable | null): void {
@@ -427,20 +361,10 @@ export class GameWorld implements World {
 
   private tap(clientX: number, clientY: number): void {
     if (!this.canAct || this.rig.filming) return
-    const box = this.view.renderer.domElement.getBoundingClientRect()
-    const at = new Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2)
-    this.raycaster.setFromCamera(at, this.rig.camera)
-    let best: Usable | null = null
-    let nearest = 60
     const { usable: chaser } = this.chaser
-    for (const usable of chaser && this.stage === this.outdoors ? [...this.stage.usables, chaser] : this.stage.usables) {
-      if (!isShown(usable.hit)) continue
-      const hit = this.raycaster.intersectObject(usable.hit, true)[0]
-      if (!hit || hit.distance >= nearest) continue
-      nearest = hit.distance
-      best = usable
-    }
-    if (best) this.use(best)
+    const usables = chaser && this.stage === this.outdoors ? [...this.stage.usables, chaser] : this.stage.usables
+    const found = tapped(clientX, clientY, this.view.renderer.domElement, this.rig.camera, usables)
+    if (found) this.use(found)
   }
 
   private use(usable: Usable): void {
@@ -530,8 +454,7 @@ export class GameWorld implements World {
     this.player.place(spot.x, y, spot.z, spot.heading)
     this.rig.snap({ x: spot.x, y, z: spot.z }, spot.yaw, this.stage.pitch)
     if (this.stage === this.outdoors) this.chaser.arrive(this.player.position)
-    this.basisYaw = spot.yaw
-    this.lastStick.x = this.lastStick.z = 0
+    this.movement.reset(spot.yaw)
     this.environment.setSetting(this.stage.setting)
     this.rig.setInset(this.stage.setting === 'outside' ? 0 : HUD_HEIGHT)
     this.step(0)
@@ -625,7 +548,7 @@ export class GameWorld implements World {
   private endStaging(): void {
     if (!this.staged) return
     this.staged = false
-    this.basisYaw = this.rig.yaw
+    this.movement.align()
     this.rig.film(null, this.reducedMotion ? 0 : 1.2)
   }
 
@@ -707,9 +630,3 @@ export class GameWorld implements World {
 function samePlace(a: Place, b: Place): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
-
-function isShown(object: Object3D): boolean {
-  for (let at: Object3D | null = object; at; at = at.parent) if (!at.visible) return false
-  return true
-}
-

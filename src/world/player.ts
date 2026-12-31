@@ -7,6 +7,8 @@ import { AMBER, TEAL } from './palette'
 const WALK = 6.2
 const SPRINT = 9.6
 const GRAVITY = 22
+/** Hopping this many seconds before landing still counts, so quick presses are not lost. */
+const EARLY = 0.14
 export const PLAYER_RADIUS = 0.38
 
 /** A small student with a coat, a scarf and a lantern. */
@@ -28,6 +30,7 @@ export class Player {
   private stride = 0
   private lift = 0
   private rise = 0
+  private queued = 0
   private blink = 2
 
   constructor(private readonly look: Look) {
@@ -39,8 +42,17 @@ export class Player {
     return this.lift === 0
   }
 
+  /** Height of the feet above the ground. */
+  get feet(): number {
+    return this.lift
+  }
+
   hop(): void {
-    if (!this.grounded) return
+    if (!this.grounded) {
+      this.queued = EARLY
+      return
+    }
+    this.queued = 0
     this.rise = 7
     this.squash.kick(3)
   }
@@ -59,7 +71,7 @@ export class Player {
     this.position.set(x, y, z)
     this.heading = heading
     this.velocity.set(0, 0, 0)
-    this.lift = this.rise = 0
+    this.lift = this.rise = this.queued = 0
     this.root.rotation.y = heading
   }
 
@@ -83,6 +95,7 @@ export class Player {
   /** Returns true on the frame the player lands from a hop. */
   update(dt: number, ground: number): boolean {
     let landed = false
+    this.queued = Math.max(0, this.queued - dt)
     if (this.rise !== 0 || this.lift > 0) {
       this.rise -= GRAVITY * dt
       this.lift += this.rise * dt
@@ -90,6 +103,7 @@ export class Player {
         this.lift = this.rise = 0
         this.squash.kick(-5)
         landed = true
+        if (this.queued > 0) this.hop()
       }
     }
     const speed = Math.hypot(this.velocity.x, this.velocity.z)

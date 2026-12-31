@@ -3,7 +3,7 @@ import type { InteractTarget, Place } from '../contract/world'
 import type { Change } from '../state/store'
 import type { CameraLimits } from './camera'
 import type { Lamp } from './environment'
-import type { Point } from './layout'
+import type { Point } from './physics/shapes'
 import type { Setting } from './palette'
 
 /** Something the player can walk up to and use. */
@@ -34,7 +34,8 @@ export interface Stage extends CameraLimits {
   /** Camera direction to drift back to, or null to follow behind the player. */
   readonly homeYaw: number | null
   groundAt(x: number, z: number): number
-  confine(point: Point, radius: number): void
+  /** Moves a point out of anything solid. `feet` is its height off the ground. Returns false when there is no room to stand. */
+  confine(point: Point, radius: number, feet?: number): boolean
   spawn(from: Place | null): Spawn
   update(dt: number, player: Vector3, camera: Vector3): void
   refresh(change: Change): void

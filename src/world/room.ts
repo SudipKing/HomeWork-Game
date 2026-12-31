@@ -10,6 +10,8 @@ import { roomLayout, type NoteSlot } from './layout'
 import type { Look } from './look'
 import { hash, Random, Spring } from './math'
 import { DOOR_COLORS, TEAL, WOOD_DARK } from './palette'
+import { footprints } from './physics/footprints'
+import { type Obstacle, placed } from './physics/shapes'
 import { exitPicture } from './pictures'
 import type { Spawn } from './stage'
 import { isOverdue } from './text'
@@ -79,11 +81,15 @@ export class WeekRoom extends Interior {
         for (const side of [-1, 1]) this.sconce(wall, side * (width / 2 - 0.9), 4.35, kit, glow, false)
       } else if (name === 'front') {
         this.portal(wall, { title: 'Back to the hall', detail: '' }, exitPicture(), WOOD_DARK, kit, { kind: 'exit' })
-        bookshelf(kit, random, -width * 0.32, 0.1, 2.4, 3)
-        bookshelf(kit, random, width * 0.32, 0.1, 2.4, 3)
+        for (const x of [-width * 0.32, width * 0.32]) {
+          bookshelf(kit, random, x, 0.1, 2.4, 3)
+          this.block(wall, footprints.bookshelf(x, 0.1, 2.4))
+        }
       } else if (slots.every((slot) => slot.wall !== name)) {
         this.windowPane(wall, name === 'left' ? 1.2 : -1.2, 2.75, 1.8, 2.3, kit)
-        bookshelf(kit, random, name === 'left' ? -1.9 : 1.9, 0.1, 1.8, 2.5)
+        const x = name === 'left' ? -1.9 : 1.9
+        bookshelf(kit, random, x, 0.1, 1.8, 2.5)
+        this.block(wall, footprints.bookshelf(x, 0.1, 1.8))
       }
       this.addKits(wall.group, kit, glow)
     }
@@ -105,7 +111,7 @@ export class WeekRoom extends Interior {
     this.chest.root.position.z = -0.4
     this.chest.setOpen(this.cleared, true)
     this.root.add(this.chest.root)
-    this.obstacles.push({ kind: 'box', x: 0, z: -0.4, halfWidth: 0.62, halfDepth: 0.4, yaw: 0, height: 1 })
+    this.solids.add(...placed([footprints.chest()], { x: 0, z: -0.4, yaw: 0 }))
     this.furnish(width, depth, random)
     for (const side of [-1, 1]) this.lamps.push({ x: (side * width) / 4, y: 4.3, z: 0.6, color: look.halo('#ffa040', 1).material.color, power: 24 })
   }
@@ -221,32 +227,33 @@ export class WeekRoom extends Interior {
   }
 
   private furnish(width: number, depth: number, random: Random): void {
-    const place = (kit: Kit, x: number, z: number, yaw: number, r: number, glow = new Kit()) => {
+    const place = (kit: Kit, x: number, z: number, yaw: number, shape: Obstacle, glow = new Kit()) => {
       const group = new Group()
       group.position.set(x, 0, z)
       group.rotation.y = yaw
       this.addKits(group, kit, glow)
       this.root.add(group)
-      this.obstacles.push({ kind: 'round', x, z, r })
+      this.solids.add(...placed([shape], { x, z, yaw }))
     }
     const chair = new Kit()
     armchair(chair, DOOR_COLORS[this.room.week % DOOR_COLORS.length]!)
-    place(chair, -width / 2 + 1.9, depth / 2 - 1.5, 2.3, 0.65)
+    place(chair, -width / 2 + 1.9, depth / 2 - 1.5, 2.3, footprints.armchair())
     const table = new Kit()
     const light = new Kit()
     desk(table, light, random)
-    place(table, width / 2 - 2, depth / 2 - 1.4, -2.6, 0.85, light)
+    place(table, width / 2 - 2, depth / 2 - 1.4, -2.6, footprints.desk(), light)
     const corner = new Kit()
     plant(corner, random, 0, 0, 1)
-    place(corner, -width / 2 + 0.6, -depth / 2 + 0.6, 0, 0.35)
+    place(corner, -width / 2 + 0.6, -depth / 2 + 0.6, 0, footprints.plant(0, 0, 1))
     const other = new Kit()
-    if (this.room.week % 2 === 0) globe(other)
+    const round = this.room.week % 2 === 0
+    if (round) globe(other)
     else plant(other, random, 0, 0, 0.9)
-    place(other, width / 2 - 0.65, -depth / 2 + 0.65, 0, 0.4)
+    place(other, width / 2 - 0.65, -depth / 2 + 0.65, 0, round ? footprints.globe() : footprints.plant(0, 0, 0.9))
     if (this.room.tasks.length > 0) return
     const cat = new Kit()
     sleepingCat(cat)
-    place(cat, 1.35, 0.5, -0.5, 0.35)
+    place(cat, 1.35, 0.5, -0.5, footprints.sleepingCat())
   }
 }
 

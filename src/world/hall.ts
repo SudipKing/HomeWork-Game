@@ -10,6 +10,8 @@ import { type FloorLinks, hallLayout } from './layout'
 import type { Look } from './look'
 import { damp, Random, Spring, TAU } from './math'
 import { DOOR_COLORS, WOOD, WOOD_DARK } from './palette'
+import { footprints } from './physics/footprints'
+import { placed } from './physics/shapes'
 import { exitPicture, stairPicture } from './pictures'
 import type { Spawn } from './stage'
 import { isCurrentWeek, isOverdue } from './text'
@@ -207,10 +209,12 @@ export class Hall extends Interior {
     if (variant % 2 === 0) {
       this.windowPane(wall, 0, 2.75, 1.7, 2.4, kit)
       plant(kit, random, -1.25, 0.6, 0.85)
+      this.block(wall, footprints.plant(-1.25, 0.6, 0.85))
       return
     }
-    bookshelf(kit, random, 0, 0.1, Math.min(2.6, wall.width - 0.9), 3.1)
-    this.obstacles.push({ kind: 'box', x: wall.x + wall.nx * 0.3, z: wall.z + wall.nz * 0.3, halfWidth: 1.4, halfDepth: 0.4, yaw: wall.yaw, height: 3 })
+    const width = Math.min(2.6, wall.width - 0.9)
+    bookshelf(kit, random, 0, 0.1, width, 3.1)
+    this.block(wall, footprints.bookshelf(0, 0.1, width))
   }
 
   private corners(count: number, reach: number, random: Random): void {
@@ -219,7 +223,7 @@ export class Hall extends Interior {
       const angle = ((i + 0.5) / count) * TAU
       const at = { x: -Math.sin(angle) * (reach - 0.85), z: Math.cos(angle) * (reach - 0.85) }
       plant(kit, random, at.x, at.z, 0.8)
-      this.obstacles.push({ kind: 'round', ...at, r: 0.32 })
+      this.solids.add(footprints.plant(at.x, at.z, 0.8))
     }
     this.root.add(kit.mesh(this.look.solid))
     if (reach < 9) return
@@ -228,7 +232,7 @@ export class Hall extends Interior {
     const mesh = model.mesh(this.look.solid)
     mesh.position.set(-4.9, 0, 0.6)
     this.root.add(mesh)
-    this.obstacles.push({ kind: 'round', x: -4.9, z: 0.6, r: 0.5 })
+    this.solids.add(...placed([footprints.globe()], { x: -4.9, z: 0.6, yaw: 0 }))
   }
 
   private hangChandelier(reach: number): void {

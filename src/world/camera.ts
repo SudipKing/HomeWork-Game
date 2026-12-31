@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from 'three'
-import type { Point } from './layout'
+import type { Point } from './physics/shapes'
 import { angleDelta, clamp, damp, ease } from './math'
 
 export interface Pose {

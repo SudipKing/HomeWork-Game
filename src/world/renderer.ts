@@ -11,7 +11,9 @@ const TIERS: Record<Quality, { ratio: number; shadow: number; samples: number }>
 const SLOW_FRAME = 1 / 50
 /** A step down has to shorten frames at least this much to be kept. */
 const WORTH_IT = 0.93
+/** Quality is judged after this many frames, or sooner when they are slow. */
 const SAMPLE = 75
+const SAMPLE_SECONDS = 1.2
 
 /** Owns the canvas. Steps quality down when frames run long, and settles for good after at most one step back, so it cannot flicker. */
 export class View {
@@ -67,7 +69,7 @@ export class View {
     }
     // A single long frame is a loading hitch, not a slow device.
     this.slowTime += Math.min(seconds, 0.12)
-    if (++this.frames < SAMPLE) return
+    if (++this.frames < SAMPLE && this.slowTime < SAMPLE_SECONDS) return
     const average = this.slowTime / this.frames
     this.frames = this.slowTime = 0
     if (this.before && average > this.before.average * WORTH_IT) {

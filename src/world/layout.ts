@@ -1,9 +1,5 @@
-import { clamp, noise, smoothstep, TAU } from './math'
-
-export interface Point {
-  x: number
-  z: number
-}
+import { noise, smoothstep, TAU } from './math'
+import type { Point } from './physics/shapes'
 
 export interface Plot extends Point {
   yaw: number
@@ -155,86 +151,4 @@ export function roomLayout(count: number): RoomShape {
   for (let i = 0; i < onBack; i++) slots.push({ x: (i - (onBack - 1) / 2) * NOTE_PITCH, z: -depth / 2, yaw: 0, wall: 'back' })
   for (let i = 0; i < onRight; i++) slots.push({ x: width / 2, z: zAt(i), yaw: -Math.PI / 2, wall: 'right' })
   return { width, depth, slots }
-}
-
-/** Keeps a point at least `margin` inside every wall. */
-export function keepInside(walls: readonly { x: number; z: number; nx: number; nz: number }[], point: Point, margin: number): void {
-  for (let pass = 0; pass < 2; pass++)
-    for (const wall of walls) {
-      const distance = (point.x - wall.x) * wall.nx + (point.z - wall.z) * wall.nz
-      if (distance >= margin) continue
-      point.x += wall.nx * (margin - distance)
-      point.z += wall.nz * (margin - distance)
-    }
-}
-
-export type Obstacle =
-  | { kind: 'round'; x: number; z: number; r: number }
-  | { kind: 'box'; x: number; z: number; halfWidth: number; halfDepth: number; yaw: number; height: number }
-
-/** Slides a circle out of an obstacle. */
-export function pushOut(obstacle: Obstacle, point: Point, radius: number): void {
-  const dx = point.x - obstacle.x
-  const dz = point.z - obstacle.z
-  if (obstacle.kind === 'round') {
-    const distance = Math.hypot(dx, dz)
-    const reach = obstacle.r + radius
-    if (distance >= reach) return
-    const scale = distance < 1e-5 ? 0 : reach / distance
-    point.x = obstacle.x + (scale === 0 ? 0 : dx * scale)
-    point.z = obstacle.z + (scale === 0 ? reach : dz * scale)
-    return
-  }
-  const cos = Math.cos(obstacle.yaw)
-  const sin = Math.sin(obstacle.yaw)
-  let localX = dx * cos - dz * sin
-  let localZ = dx * sin + dz * cos
-  const nearX = clamp(localX, -obstacle.halfWidth, obstacle.halfWidth)
-  const nearZ = clamp(localZ, -obstacle.halfDepth, obstacle.halfDepth)
-  const gapX = localX - nearX
-  const gapZ = localZ - nearZ
-  const gap = Math.hypot(gapX, gapZ)
-  if (gap >= radius) return
-  if (gap > 1e-5) {
-    localX = nearX + (gapX / gap) * radius
-    localZ = nearZ + (gapZ / gap) * radius
-  } else {
-    const outX = obstacle.halfWidth + radius - Math.abs(localX)
-    const outZ = obstacle.halfDepth + radius - Math.abs(localZ)
-    if (outX < outZ) localX += Math.sign(localX || 1) * outX
-    else localZ += Math.sign(localZ || 1) * outZ
-  }
-  point.x = obstacle.x + localX * cos + localZ * sin
-  point.z = obstacle.z - localX * sin + localZ * cos
-}
-
-/** How far along a ray (0 to 1) a box is hit, or 1 when it is missed. */
-export function rayBox(obstacle: Extract<Obstacle, { kind: 'box' }>, from: Point & { y: number }, to: Point & { y: number }, pad: number): number {
-  const cos = Math.cos(obstacle.yaw)
-  const sin = Math.sin(obstacle.yaw)
-  const local = (point: Point): [number, number] => {
-    const dx = point.x - obstacle.x
-    const dz = point.z - obstacle.z
-    return [dx * cos - dz * sin, dx * sin + dz * cos]
-  }
-  const [fx, fz] = local(from)
-  const [tx, tz] = local(to)
-  let enter = 0
-  let leave = 1
-  for (const [a, b, half] of [
-    [fx, tx, obstacle.halfWidth + pad],
-    [fz, tz, obstacle.halfDepth + pad],
-    [from.y - obstacle.height / 2, to.y - obstacle.height / 2, obstacle.height / 2 + pad],
-  ] as const) {
-    const delta = b - a
-    if (Math.abs(delta) < 1e-6) {
-      if (Math.abs(a) > half) return 1
-      continue
-    }
-    const near = (-Math.sign(delta) * half - a) / delta
-    const far = (Math.sign(delta) * half - a) / delta
-    enter = Math.max(enter, near)
-    leave = Math.min(leave, far)
-  }
-  return enter < leave ? enter : 1
 }

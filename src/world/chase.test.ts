@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { AWAY, bodyRadius, Chase, chaseSpeed, COOLDOWN, DOORSTEP, type Ground, TOP_SPEED } from './chase'
 import { pathX, plotAt } from './layout'
+import { box } from './physics/shapes'
+import { Solids } from './physics/solids'
 
 const WALK = 6.2
 const DT = 1 / 60
 const plots = Array.from({ length: 6 }, (_, i) => plotAt(i))
 const ground: Ground = {
   doorsteps: plots.map((plot) => plot.front),
-  obstacles: plots.map((plot) => ({ kind: 'box', x: plot.x, z: plot.z, halfWidth: 3.5, halfDepth: 3.1, yaw: plot.yaw, height: 4 })),
+  solids: new Solids(plots.map((plot) => box(plot.x, plot.z, 7, 6.2, plot.yaw))),
 }
 /** On the path, far from any door. */
 const openZ = -17.5
