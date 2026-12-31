@@ -82,12 +82,13 @@ On a phone, use the joystick and tap things.
 
 | Command | What it does |
 |---|---|
-| `npm test` | Run the tests |
+| `npm test` | Run the quick tests |
+| `npm run checks` | Play the game in a real browser, 3D and phone sizes included. Needs Chrome and takes several minutes |
 | `npm run check` | Check the types |
 | `npm run build` | Build the site into `dist` |
 | `npm run preview` | Try the built site |
 
-Every push to `main` publishes the site.
+Every push to `main` runs all of these and publishes the site only if they pass.
 
 ## Where things are in the code
 
@@ -107,6 +108,7 @@ Every push to `main` publishes the site.
 | Reading files and finding dates | `src/engine/` |
 | The study plan | `src/plan/` |
 | Saving and backups | `src/state/` |
+| The browser checks | `checks/` |
 
 ## License
 

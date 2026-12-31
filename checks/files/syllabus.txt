@@ -1,0 +1,6 @@
+ENGR 215 Signals
+Quarter begins January 4, 2027
+Week 1 (Jan 4) Signals. Homework 1 due January 8.
+Week 2 (Jan 11) Convolution. Homework 2 due January 15.
+Week 3 (Jan 18) Midterm exam January 20.
+Week 4 (Jan 25) Sampling. Homework 3 due January 29.
