@@ -24,6 +24,7 @@ export function createPlan(items: PlanItem[], settings: StudySettings, today: Is
     const idle: ItemPlan = { itemId: item.id, remaining, startBy: null, status: 'later', pressure: 0, shortfall: 0 }
     if (item.done) plans.set(item.id, { ...idle, status: 'done' })
     else if (due === null) plans.set(item.id, { ...idle, status: 'undated' })
+    else if (due < 0 && item.exam) plans.set(item.id, { ...idle, status: 'past', remaining: 0 })
     else if (due < 0) {
       plans.set(item.id, { ...idle, status: 'overdue', pressure: remaining > 0 ? 2 : 0, shortfall: remaining })
       if (remaining > 0 && due >= -OLDEST_CATCH_UP) late.push({ id: item.id, due, minutes: remaining })

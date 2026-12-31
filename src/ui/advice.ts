@@ -13,6 +13,7 @@ export function dueText(due: IsoDate | null, today: IsoDate): string {
 /** One plain sentence or two on why an item matters now. Every number comes from the plan. */
 export function advice(item: PlanItem, plan: ItemPlan, today: IsoDate): string {
   if (item.done || plan.status === 'done') return 'Finished. Nothing left to do here.'
+  if (plan.status === 'past') return 'This exam has already happened, so no study time is planned. You can still fight it for coins.'
   const start = `${capital(dueText(item.due, today))}, ${
     plan.remaining > 0 ? `about ${formatMinutes(plan.remaining)} left` : 'and the time you planned for it is used up'}.`
   if (plan.remaining <= 0) return `${start} Finish it off, or give it more time.`

@@ -19,7 +19,8 @@ export interface StudySettings {
   minutesByWeekday: number[]
 }
 
-export type PlanStatus = 'done' | 'undated' | 'later' | 'start-today' | 'behind' | 'overdue'
+/** 'past' is an exam whose day has gone by. Unlike overdue work, there is nothing left to hand in. */
+export type PlanStatus = 'done' | 'undated' | 'later' | 'start-today' | 'behind' | 'overdue' | 'past'
 
 export interface ItemPlan {
   itemId: string

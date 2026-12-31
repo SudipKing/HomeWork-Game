@@ -220,3 +220,26 @@ test('exam study ends the day before the exam', () => {
   expect(studied.at(-1)! < '2027-03-18').toBe(true)
   expect(plan.items.get('exam')).toMatchObject({ startBy: '2027-03-15', shortfall: 0 })
 })
+
+describe('an exam that already happened', () => {
+  const past = job('exam', '2027-01-12', 360, { exam: true })
+
+  test('gets no study time and does not chase', () => {
+    const study = plan([past, job('hw', FRI, 60)])
+    expect(study.items.get('exam')).toEqual({ itemId: 'exam', remaining: 0, startBy: null, status: 'past', pressure: 0, shortfall: 0 })
+    expect(total(study, 'exam')).toBe(0)
+    expect(total(study, 'hw')).toBe(60)
+    expect(study.chaser!.itemId).toBe('hw')
+    expect(plan([past]).chaser).toBeNull()
+  })
+
+  test('still counts as done once beaten', () => {
+    expect(plan([{ ...past, done: true }]).items.get('exam')!.status).toBe('done')
+  })
+
+  test('is not past on the day itself', () => {
+    const study = plan([{ ...past, due: WED }])
+    expect(study.items.get('exam')!.status).toBe('behind')
+    expect(total(study, 'exam')).toBe(120)
+  })
+})

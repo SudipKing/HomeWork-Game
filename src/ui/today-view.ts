@@ -65,7 +65,7 @@ export function todayView(shell: Shell): { element: HTMLElement; render(): void 
     const open = [...items.values()].filter((item) => !item.done)
     const plans = open.flatMap((item) => {
       const itemPlan = plan.items.get(item.id)
-      return itemPlan ? [{ item, plan: itemPlan }] : []
+      return itemPlan && itemPlan.status !== 'past' ? [{ item, plan: itemPlan }] : []
     })
     const weekly = store.settings.minutesByWeekday.reduce((total, minutes) => total + minutes, 0)
     const focused = document.activeElement instanceof HTMLElement && element.contains(document.activeElement) ? document.activeElement : null
@@ -81,9 +81,13 @@ export function todayView(shell: Shell): { element: HTMLElement; render(): void 
       element.replaceChildren(state('check', 'Everything is done', 'No work left in any class. Go and do something fun.'))
       return
     }
+    if (plans.length === 0) {
+      element.replaceChildren(state('check', 'Nothing left to study for', 'Only exams that have already happened are left. You can still fight them for coins, from the quest log.'))
+      return
+    }
     const dated = plans.filter(({ item }) => item.due !== null)
     if (dated.length === 0) {
-      element.replaceChildren(state('calendar', 'Nothing left has a date', 'Without due dates there is nothing to schedule. These are still open, in week order.'), openList(open))
+      element.replaceChildren(state('calendar', 'Nothing left has a date', 'Without due dates there is nothing to schedule. These are still open, in week order.'), openList(plans.map(({ item }) => item)))
       return
     }
 
