@@ -185,9 +185,13 @@ export class Store {
     if (!wasGold) this.checkGold(place.course)
   }
 
-  /** Changes the due date of a task or the date of an exam. */
+  /** Changes the due date of a task, which moves it to that week's room, or the date of an exam. */
   setDate(itemId: string, date: IsoDate | null): void {
-    if (this.findTask(itemId)) return this.updateTask(itemId, { due: date, doubt: undefined })
+    const place = this.findTask(itemId)
+    if (place) {
+      const week = (date ? weekOn(place.course, date) : null) ?? place.room.week
+      return this.updateTask(itemId, { due: date, week, doubt: undefined })
+    }
     const found = this.findBoss(itemId)
     if (!found) return
     found.boss.exam.date = date
@@ -289,6 +293,12 @@ export function rooms(course: Course): Room[] {
 
 export function bosses(course: Course): Boss[] {
   return course.floors.flatMap((floor) => (floor.kind === 'exam' ? [floor.boss] : []))
+}
+
+/** The last week that has started by then. Null when the class has no dates. */
+export function weekOn(course: Course, date: IsoDate): number | null {
+  const dated = rooms(course).filter((room) => room.startDate !== null)
+  return (dated.filter((room) => room.startDate! <= date).at(-1) ?? dated[0])?.week ?? null
 }
 
 function nearestRoom(course: Course, week: number): Room {

@@ -16,7 +16,7 @@ export function blankTask(week: number): TaskValues {
 }
 
 /** `weekFor` moves the room along with the due date until the student picks a room by hand. */
-export function taskForm(start: TaskValues | DraftTask, weeks: number[], label: string, onSave: (values: TaskValues) => void, weekFor?: (due: IsoDate) => number): HTMLElement {
+export function taskForm(start: TaskValues | DraftTask, weeks: number[], label: string, onSave: (values: TaskValues) => void, weekFor?: (due: IsoDate) => number | null): HTMLElement {
   const values: TaskValues = { title: start.title, kind: start.kind, week: start.week, due: start.due, minutes: start.minutes }
   const id = uid('task-form')
   const title = textInput(values.title, `${id}-title`, 'Homework 1', (next) => { values.title = next })
@@ -28,7 +28,7 @@ export function taskForm(start: TaskValues | DraftTask, weeks: number[], label: 
   const due = dateInput(values.due, `${id}-due`, (next) => {
     values.due = next
     if (!next || !weekFor || weekPicked) return
-    values.week = weekFor(next)
+    values.week = weekFor(next) ?? values.week
     room.value = String(values.week)
   })
   const minutes = numberInput(values.minutes, 5, 6000, 5, `${id}-minutes`)

@@ -1,4 +1,4 @@
-import { rooms, type TaskPlace } from '../state/store'
+import { rooms, weekOn, type TaskPlace } from '../state/store'
 import { advice } from './advice'
 import { coinsText } from './celebrate'
 import { daysBetween, formatDate, relativeDay, today } from './dates'
@@ -33,7 +33,7 @@ export function openTaskCard(shell: Shell, taskId: string): void {
     formSpot.replaceChildren(taskForm({ ...task, minutes: store.estimate(taskId) }, rooms(course).map((each) => each.week), 'Save changes', (changes) => {
       store.updateTask(taskId, { ...changes, doubt: undefined })
       reopen()
-    }))
+    }, (due) => weekOn(course, due)))
     formSpot.querySelector<HTMLElement>('input')?.focus()
     formSpot.scrollIntoView({ block: 'nearest' })
   } } }, 'Edit')

@@ -65,3 +65,27 @@ test.each([
 ])('finds the class name in %s', async (name, text, expected) => {
   expect((await engine.draftCourse([file(name, text)])).code).toBe(expected)
 })
+
+test('a moved deadline takes the task to its new week, with its progress', async () => {
+  const store = new Store()
+  store.addCourse(await build())
+  const [course] = store.courses
+  const { tasks: [task] } = rooms(course)[0]
+  store.logWork(task.id, 30)
+  store.setDate(task.id, '2027-01-22')
+  expect(store.findTask(task.id)).toMatchObject({ room: { week: 3 }, task: { due: '2027-01-22', week: 3 } })
+  expect(store.loggedMinutes(task.id)).toBe(30)
+  store.setDate(task.id, null)
+  expect(store.findTask(task.id)).toMatchObject({ room: { week: 3 }, task: { due: null } })
+})
+
+test('a new date leaves the task where it is when the class has no week dates', async () => {
+  const store = new Store()
+  store.addCourse(await build())
+  const [course] = store.courses
+  for (const room of rooms(course)) room.startDate = null
+  store.updateTask(rooms(course)[0].tasks[0].id, { week: 4 })
+  const task = rooms(course)[3].tasks.find((each) => each.title === 'Homework 1')!
+  store.setDate(task.id, '2027-01-08')
+  expect(store.findTask(task.id)!.room.week).toBe(4)
+})

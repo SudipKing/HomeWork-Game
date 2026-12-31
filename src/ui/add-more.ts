@@ -1,6 +1,6 @@
-import type { Course, CourseUpdates, IsoDate, Material } from '../contract/course'
-import { rooms } from '../state/store'
-import { daysBetween, formatDate, formatMinutes, today } from './dates'
+import type { Course, CourseUpdates, Material } from '../contract/course'
+import { rooms, weekOn } from '../state/store'
+import { formatDate, formatMinutes, today } from './dates'
 import { h, plural, uid } from './dom'
 import { field, select } from './fields'
 import { icon } from './icons'
@@ -25,12 +25,12 @@ export function openAddMore(shell: Shell, courseId?: string): void {
 
   const renderForm = (): void => {
     const weeks = rooms(course).map((room) => room.week)
-    formSpot.replaceChildren(taskForm(blankTask(weekOf(course, today())), weeks, 'Add it', (values) => {
+    formSpot.replaceChildren(taskForm(blankTask(weekOn(course, today()) ?? weeks[0]), weeks, 'Add it', (values) => {
       store.addTasks(course.id, [{ ...values, id: uid('typed-task'), details: '' }])
       say(`Added ${values.title.trim()} to week ${values.week}.`)
       renderForm()
       formSpot.querySelector<HTMLElement>('input')?.focus()
-    }, (due) => weekOf(course, due)))
+    }, (due) => weekOn(course, due)))
   }
 
   const say = (text: string, error = false): void => {
@@ -126,11 +126,4 @@ function summary(materials: Material[], updates: CourseUpdates): string {
   const total = updates.tasks.length + updates.dates.length
   const kept = `${plural(materials.length, 'file')} added to this class.`
   return total === 0 ? `${kept} No new deadlines in there, but the monsters can use it for questions.` : `${kept} Found ${plural(total, 'change')}:`
-}
-
-/** The last week that has started by then, or the first week when the class has no dates. */
-function weekOf(course: Course, date: IsoDate): number {
-  const all = rooms(course)
-  const started = all.filter((room) => room.startDate && (daysBetween(room.startDate, date) ?? -1) >= 0)
-  return (started.at(-1) ?? all[0]).week
 }
