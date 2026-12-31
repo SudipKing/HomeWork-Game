@@ -1,8 +1,8 @@
-# Student Helper
+# HomeWork
 
 Turn your syllabus into a house, then clear it room by room before the exams wake up.
 
-**Play it now:** https://aliarsalanwafaee-41.github.io/student-helper-extension/
+Based on [Student Helper](https://github.com/aliarsalanwafaee-41/student-helper-extension) by aliarsalanwafaee-41.
 
 ![Title screen](docs/title.jpg)
 
@@ -29,13 +29,13 @@ You need [Git](https://git-scm.com/downloads) and [Node.js](https://nodejs.org) 
 **1. Clone it**
 
 ```bash
-git clone https://github.com/aliarsalanwafaee-41/student-helper-extension.git
+git clone https://github.com/SudipKing/HomeWork-Game.git
 ```
 
 **2. Go into the folder**
 
 ```bash
-cd student-helper-extension
+cd HomeWork-Game
 ```
 
 **3. Install what it needs** (only the first time)
@@ -84,7 +84,7 @@ On a phone, use the joystick and tap things.
 | `npm run build` | Build the site into `dist` |
 | `npm run preview` | Try the built site |
 
-Every push to `main` updates the live site.
+Every push to `main` publishes the site, once GitHub Pages is turned on for the repo (Settings > Pages > Source: GitHub Actions).
 
 ## License
 
