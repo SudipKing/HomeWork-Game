@@ -95,6 +95,8 @@ export async function randomPlay(seed: number, actions: number): Promise<PlayRep
   }
 
   // Whatever happened, the game must still be playable afterwards.
+  // The last action may have opened a monster's panel, which stops walking until it is closed.
+  world.setInputEnabled(true)
   world.input.keys.clear()
   world.setMove(0, 0)
   await turn()
