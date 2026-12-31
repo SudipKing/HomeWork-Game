@@ -2,8 +2,6 @@
 
 Turn your syllabus into a house, then clear it room by room before the exams wake up.
 
-Based on [Student Helper](https://github.com/aliarsalanwafaee-41/student-helper-extension) by aliarsalanwafaee-41.
-
 ![Title screen](docs/title.jpg)
 
 ## How it works
