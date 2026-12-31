@@ -2,6 +2,8 @@
 
 Turn your syllabus into a house, then clear it room by room before the exams wake up.
 
+**Play it now: https://sudipking.github.io/HomeWork-Game/**
+
 ![Title screen](docs/title.jpg)
 
 ## How it works
@@ -57,6 +59,8 @@ Press `Ctrl + C` in the terminal to stop it.
 | Key | What it does |
 |---|---|
 | `W` `A` `S` `D` or arrows | Walk |
+| `Shift` | Run |
+| `Space` | Hop, which also gets you over a fence |
 | Drag | Look around |
 | `E` | Use a door, note or monster |
 | `T` | Today's plan |
@@ -83,7 +87,26 @@ On a phone, use the joystick and tap things.
 | `npm run build` | Build the site into `dist` |
 | `npm run preview` | Try the built site |
 
-Every push to `main` publishes the site, once GitHub Pages is turned on for the repo (Settings > Pages > Source: GitHub Actions).
+Every push to `main` publishes the site.
+
+## Where things are in the code
+
+`index.html` only loads the page. Everything else is in `src`, one job per file.
+
+| To check or change | Look in |
+|---|---|
+| What stops you, and how you slide along it | `src/world/physics/` |
+| The solid shape of each piece of furniture | `src/world/physics/footprints.ts` |
+| Walking, running and hopping | `src/world/movement.ts` and `src/world/player.ts` |
+| Which door or note you can use | `src/world/targeting.ts` |
+| Trees, rocks, fences, lamps and the rest of the valley | `src/world/scenery/`, one file each |
+| Houses and ruins | `src/world/buildings/` |
+| The hall, a week's room, an exam | `src/world/hall.ts`, `room.ts`, `arena.ts` |
+| The clock that chases you | `src/world/chase.ts` |
+| Panels and buttons | `src/ui/` |
+| Reading files and finding dates | `src/engine/` |
+| The study plan | `src/plan/` |
+| Saving and backups | `src/state/` |
 
 ## License
 
