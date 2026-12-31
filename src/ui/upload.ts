@@ -1,4 +1,5 @@
 import type { CourseDraft, Material } from '../contract/course'
+import { classUsing, isCopy } from '../state/copies'
 import type { Dialog } from './dialogs'
 import { h, plural, uid } from './dom'
 import { blankDraft, tidyDraft } from './draft'
@@ -28,7 +29,18 @@ export interface Uploads {
   open(plot: number): void
 }
 
-const materialsOf = (session: UploadSession): Material[] => session.entries.flatMap((entry) => entry.materials)
+/** Why this file is left out, when it was uploaded before. */
+function copyNote(shell: Shell, session: UploadSession, entry: FileEntry): string | null {
+  const [material] = entry.materials
+  if (!material) return null
+  const course = classUsing(shell.store.courses, material)
+  if (course) return `Already used for ${course.code}, so it is left out.`
+  const earlier = session.entries.slice(0, session.entries.indexOf(entry)).find((other) => other.materials.some((used) => isCopy(used, material)))
+  return earlier ? `Same as ${earlier.file.name}, so it is left out.` : null
+}
+
+const materialsOf = (shell: Shell, session: UploadSession): Material[] =>
+  session.entries.filter((entry) => !copyNote(shell, session, entry)).flatMap((entry) => entry.materials)
 
 const sameList = (a: Material[], b: Material[]): boolean => a.length === b.length && a.every((item, index) => item === b[index])
 
@@ -43,6 +55,9 @@ export function createUploads(shell: Shell, onFirstBuild: () => void): Uploads {
         session = { plot, className: '', entries: [], step: 'files', draft: null, draftedFrom: [] }
         sessions.set(plot, session)
       }
+      // Another ruin may have used the same files since this draft was made.
+      if (session.draftedFrom.some((material) => classUsing(shell.store.courses, material)))
+        Object.assign(session, { step: 'files', draft: null, draftedFrom: [] })
       openPanel(shell, session, () => sessions.delete(plot), onFirstBuild)
     },
   }
@@ -79,7 +94,7 @@ function openPanel(shell: Shell, session: UploadSession, onBuilt: () => void, on
   const build = async (): Promise<void> => {
     if (!session.draft) return
     const draft = { ...session.draft, code: session.draft.code.trim(), title: session.draft.title.trim() }
-    const course = shell.engine.buildCourse(draft, materialsOf(session), session.plot)
+    const course = shell.engine.buildCourse(draft, materialsOf(shell, session), session.plot)
     try {
       shell.store.addCourse(course)
     } catch (error) {
@@ -132,7 +147,7 @@ function renderFiles(shell: Shell, dialog: Dialog, session: UploadSession, toRev
 
   const render = (): void => {
     const reading = session.entries.some((entry) => entry.state === 'reading')
-    const materials = materialsOf(session)
+    const materials = materialsOf(shell, session)
     list.replaceChildren(...session.entries.map(fileRow))
     list.hidden = session.entries.length === 0
     drop.classList.toggle('is-small', session.entries.length > 0)
@@ -145,16 +160,19 @@ function renderFiles(shell: Shell, dialog: Dialog, session: UploadSession, toRev
     proceed.textContent = drafting ? 'Finding the deadlines' : reading ? 'Reading files' : kept ? 'Back to the plan' : 'Find my deadlines'
     typeIn.hidden = drafting || session.draft !== null
     if (session.draft && !kept && !drafting) status.textContent = 'The files changed. Reading them again replaces the corrections you made.'
+    else if (!drafting && !reading && materials.length === 0 && session.entries.some((entry) => entry.materials.length > 0)) status.textContent = 'You already have a house for this. Choose the files of another class.'
     else if (!drafting && !reading && session.entries.length > 0 && materials.length === 0) status.textContent = 'None of these could be read. Try another file, or type the class in.'
     else if (!status.classList.contains('is-error')) status.textContent = ''
   }
 
-  const fileRow = (entry: FileEntry): HTMLElement =>
-    h(
+  const fileRow = (entry: FileEntry): HTMLElement => {
+    const copy = copyNote(shell, session, entry)
+    const state = copy ? 'failed' : entry.state
+    return h(
       'li',
-      { class: `file is-${entry.state}` },
-      icon(entry.state === 'failed' ? 'alert' : entry.state === 'ready' ? 'check' : 'file'),
-      h('span', { class: 'file-text' }, h('span', { class: 'file-name' }, entry.file.name), h('span', { class: 'file-note' }, fileNote(entry))),
+      { class: `file is-${state}` },
+      icon(state === 'failed' ? 'alert' : state === 'ready' ? 'check' : 'file'),
+      h('span', { class: 'file-text' }, h('span', { class: 'file-name' }, entry.file.name), h('span', { class: 'file-note' }, copy ?? fileNote(entry))),
       h('button', {
         class: 'icon-btn', type: 'button', 'aria-label': `Remove ${entry.file.name}`, disabled: drafting,
         on: {
@@ -166,6 +184,7 @@ function renderFiles(shell: Shell, dialog: Dialog, session: UploadSession, toRev
         },
       }, icon('close')),
     )
+  }
 
   const add = (files: File[]): void => {
     if (drafting || files.length === 0) return
@@ -180,7 +199,7 @@ function renderFiles(shell: Shell, dialog: Dialog, session: UploadSession, toRev
   }
 
   const draftFromFiles = async (): Promise<void> => {
-    const materials = materialsOf(session)
+    const materials = materialsOf(shell, session)
     if (session.draft && sameList(materials, session.draftedFrom)) return toReview()
     drafting = true
     status.classList.remove('is-error')

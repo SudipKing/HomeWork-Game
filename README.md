@@ -8,7 +8,7 @@ Turn your syllabus into a house, then clear it room by room before the exams wak
 
 ## How it works
 
-1. Walk up to a ruin and upload your syllabus, homework and readings.
+1. Walk up to a ruin and upload your syllabus, homework and readings. Each file only counts once, so the same syllabus cannot build two houses.
 2. Check the dates it found, fix anything that is wrong, and build the house.
 3. Every week is a room. Every assignment hangs on the wall with its due date and how long it should take.
 4. Exams are monsters. Get 7 of 10 questions right to beat one.

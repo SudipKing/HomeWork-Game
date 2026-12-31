@@ -1,4 +1,5 @@
 import type { Course, CourseUpdates, Material } from '../contract/course'
+import { classUsing, isCopy } from '../state/copies'
 import { rooms, weekOn } from '../state/store'
 import { formatDate, formatMinutes, today } from './dates'
 import { h, plural, uid } from './dom'
@@ -45,12 +46,14 @@ export function openAddMore(shell: Shell, courseId?: string): void {
     found.replaceChildren()
     say(`Reading ${plural(files.length, 'file')}`)
     try {
-      const { materials, failures } = await shell.engine.readFiles(files)
-      const updates: CourseUpdates = materials.length > 0 ? await shell.engine.findUpdates(target, materials) : { tasks: [], dates: [] }
+      const { materials: all, failures } = await shell.engine.readFiles(files)
+      const { materials, copies, again } = sortCopies(store.courses, target, all)
+      // A file this class already has is still searched, in case its deadlines were not ticked the first time.
+      const updates: CourseUpdates = materials.length > 0 || again ? await shell.engine.findUpdates(target, materials) : { tasks: [], dates: [] }
       if (!dialog.isOpen) return
       store.addMaterials(target.id, materials)
       const problems = failures.map((failure) => `${failure.fileName}: ${failure.reason}`).join(' ')
-      say([summary(materials, updates), problems].filter(Boolean).join(' '), materials.length === 0)
+      say([...copies, summary(materials, updates), problems].filter(Boolean).join(' '), materials.length === 0 && !again)
       if (target === course) renderFound(updates)
     } catch (error) {
       console.error(error)
@@ -121,9 +124,24 @@ export function openAddMore(shell: Shell, courseId?: string): void {
   renderForm()
 }
 
+/** Leaves out documents that were uploaded before, and says why. */
+function sortCopies(courses: readonly Course[], target: Course, all: Material[]): { materials: Material[]; copies: string[]; again: boolean } {
+  const materials: Material[] = []
+  const copies: string[] = []
+  let again = false
+  for (const material of all) {
+    const owner = classUsing([target, ...courses], material)
+    if (owner) {
+      again ||= owner === target
+      copies.push(`${material.fileName} is already in ${owner.code}, so it was not added again.`)
+    } else if (!materials.some((other) => isCopy(other, material))) materials.push(material)
+  }
+  return { materials, copies, again }
+}
+
 function summary(materials: Material[], updates: CourseUpdates): string {
-  if (materials.length === 0) return ''
   const total = updates.tasks.length + updates.dates.length
+  if (materials.length === 0) return total === 0 ? '' : `Found ${plural(total, 'change')}:`
   const kept = `${plural(materials.length, 'file')} added to this class.`
   return total === 0 ? `${kept} No new deadlines in there, but the monsters can use it for questions.` : `${kept} Found ${plural(total, 'change')}:`
 }

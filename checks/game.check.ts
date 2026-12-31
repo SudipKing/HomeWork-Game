@@ -86,7 +86,7 @@ test('a whole class can be played from syllabus to gold with a keyboard', async 
   await closePanels(page)
 
   // Everything has to survive closing the game, once the save has reached the disk.
-  await expect.poll(() => beatenOnDisk(page)).toBe(1)
+  await expect.poll(() => countOnDisk(page, 'beaten')).toBe(1)
   await page.reload()
   await button(page, 'Keep walking').click()
   await expect(page.locator('.coin-count')).toHaveText('260')
@@ -95,8 +95,8 @@ test('a whole class can be played from syllabus to gold with a keyboard', async 
   await expect(panel(page).locator('.task-outcome')).toContainText('That finished ENGR 215')
 })
 
-function beatenOnDisk(page: Page): Promise<number> {
-  return page.evaluate(() => new Promise<number>((resolve, reject) => {
+function countOnDisk(page: Page, list: 'beaten' | 'courses'): Promise<number> {
+  return page.evaluate((name) => new Promise<number>((resolve, reject) => {
     const open = indexedDB.open('student-helper', 1)
     open.onerror = () => reject(open.error)
     open.onsuccess = () => {
@@ -104,10 +104,10 @@ function beatenOnDisk(page: Page): Promise<number> {
       read.onerror = () => reject(read.error)
       read.onsuccess = () => {
         open.result.close()
-        resolve(read.result.snapshot.beaten.length)
+        resolve(read.result?.snapshot[name].length ?? 0)
       }
     }
-  }))
+  }), list)
 }
 
 /** Learns the right answers from each loss, like a student would. */
@@ -131,7 +131,7 @@ async function winFight(page: Page): Promise<void> {
   throw new Error('The monster was never beaten')
 }
 
-test('the plan still works when 3D cannot start', async ({ page }) => {
+async function without3D(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext as (...given: unknown[]) => unknown
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
@@ -140,24 +140,76 @@ test('the plan still works when 3D cannot start', async ({ page }) => {
   })
   await page.setViewportSize({ width: 700, height: 700 })
   await page.goto(GAME)
+}
+
+const ignoreMissing3D = (): void => {
+  errors.splice(0, errors.length, ...errors.filter((error) => !/webgl/i.test(error)))
+}
+
+test('the same syllabus cannot build two houses', async ({ page }) => {
+  await without3D(page)
+  const text = 'ENGR 215 Signals\nQuarter begins January 4, 2027\nHomework 1 due January 8.\nHomework 2 due January 15.\nMidterm exam January 20.'
+  const upload = (...files: [name: string, text: string][]) => giveFiles(panel(page).locator('input[type=file]'), files)
+
+  // Twice in one go counts once.
+  await button(page, 'Add a class').click()
+  await upload(['syllabus.txt', text], ['syllabus (1).txt', text])
+  await expect(panel(page).locator('.file.is-failed')).toContainText('Same as syllabus.txt')
+  await button(panel(page), 'Find my deadlines').click()
+  await button(panel(page), 'Build the house').click()
+  await expect(page.locator('.camp-classes li')).toHaveCount(1)
+  await closePanels(page)
+
+  // A renamed copy is turned away, also after closing the game.
+  await expect.poll(() => countOnDisk(page, 'courses')).toBe(1)
+  await page.reload()
+  await button(page, 'Add a class').click()
+  await upload(['renamed.txt', text])
+  await expect(panel(page)).toContainText('Already used for ENGR 215')
+  await expect(panel(page)).toContainText('You already have a house for this')
+  await expect(button(panel(page), 'Find my deadlines')).toBeDisabled()
+
+  // Another class still builds, without the copy.
+  await upload(['other.txt', text.replace('ENGR 215', 'MATH 126')])
+  await button(panel(page), 'Find my deadlines').click()
+  await button(panel(page), 'Build the house').click()
+  await expect(page.locator('.camp-classes li')).toHaveCount(2)
+  await closePanels(page)
+
+  // Adding it to a finished house is turned away as well.
+  await button(page, 'Open the plan').click()
+  await button(panel(page), 'Add homework or files').click()
+  await upload(['again.txt', text])
+  await expect(panel(page)).toContainText('again.txt is already in ENGR 215')
+  await expectToFit(page)
+  ignoreMissing3D()
+})
+
+test('the plan still works when 3D cannot start', async ({ page }) => {
+  await without3D(page)
   await restoreVillage(page)
   await expect(page.locator('.base-camp')).toContainText('The 3D world could not start')
   await expect(page.locator('.camp-classes li')).toHaveCount(6)
   await expectToFit(page)
   await button(page, 'Open the plan').click()
   await expect(panel(page)).toContainText('today')
-  errors.splice(0, errors.length, ...errors.filter((error) => !/webgl/i.test(error)))
+  ignoreMissing3D()
 })
+
+/** Hands over files that are not on the disk. */
+async function giveFiles(input: Locator, files: [name: string, text: string][]): Promise<void> {
+  await input.evaluate((element: HTMLInputElement, given) => {
+    const all = new DataTransfer()
+    for (const [name, text] of given) all.items.add(new File([text], name))
+    element.files = all.files
+    element.dispatchEvent(new Event('change'))
+  }, files)
+}
 
 async function restoreVillage(page: Page): Promise<void> {
   const store = new Store()
   for (const course of extremeCourses()) store.addCourse(course)
-  await page.locator('.start-over input[type=file]').evaluate((input: HTMLInputElement, text) => {
-    const files = new DataTransfer()
-    files.items.add(new File([text], 'backup.json'))
-    input.files = files.files
-    input.dispatchEvent(new Event('change'))
-  }, writeBackup(store.snapshot()))
+  await giveFiles(page.locator('.start-over input[type=file]'), [['backup.json', writeBackup(store.snapshot())]])
 }
 
 for (const [name, viewport] of [['upright', { width: 375, height: 667 }], ['sideways', { width: 740, height: 360 }]] as const)
